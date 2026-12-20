@@ -1,0 +1,1246 @@
+diff --git a/tests/diffusion/layers/test_indexed_modulation_part_gate.py b/tests/diffusion/layers/test_indexed_modulation_part_gate.py
+index 9e7759585..e02a4b225 100644
+--- a/tests/diffusion/layers/test_indexed_modulation_part_gate.py
++++ b/tests/diffusion/layers/test_indexed_modulation_part_gate.py
+@@ -66,3 +66,11 @@ def test_gate_fails_closed_and_retries_when_the_name_cannot_be_read(monkeypatch)
+     _fake_npu(monkeypatch, error=RuntimeError("no device"))
+     assert not im._npu_tiled_soc_verified(_DEVICE)
+     assert im._NPU_TILED_SOC_VERIFIED == {}
++
++
++@pytest.mark.parametrize("override,expected", [("1", True), ("2", True), ("0", False)])
++def test_gate_respects_explicit_env_override(monkeypatch, override: str, expected: bool) -> None:
++    """VLLM_OMNI_NPU_MODULATION_TILED=1/2/0 overrides the SoC prefix gate explicitly."""
++    _fake_npu(monkeypatch, "Ascend910C" if expected else "Ascend910_9382")
++    monkeypatch.setenv("VLLM_OMNI_NPU_MODULATION_TILED", override)
++    assert im._npu_tiled_soc_verified(_DEVICE) is expected
+diff --git a/tests/entrypoints/openai_api/test_image_api_utils.py b/tests/entrypoints/openai_api/test_image_api_utils.py
+index cd154eaa3..acbd9101a 100644
+--- a/tests/entrypoints/openai_api/test_image_api_utils.py
++++ b/tests/entrypoints/openai_api/test_image_api_utils.py
+@@ -129,3 +129,32 @@ def test_uncompressed_png_encodes_in_a_forked_child():
+     assert exitcode == 0
+     assert image_api_utils._png_pool() is pool
+     _encode_uncompressed_png()
++
++
++@pytest.mark.parametrize("extra_bytes", [0, 1, 2])
++def test_parallel_b64encode_matches_stdlib_across_mod3_boundaries(extra_bytes):
++    from vllm_omni.entrypoints.openai import image_api_utils
++
++    payload = bytes(range(256)) * ((image_api_utils._B64_PARALLEL_THRESHOLD // 256) + 17) + b"x" * extra_bytes
++    assert image_api_utils._b64encode_str(payload) == base64.b64encode(payload).decode("ascii")
++
++
++def test_adler32_combine_matches_single_pass():
++    import zlib
++
++    from vllm_omni.entrypoints.openai import image_api_utils
++
++    parts = [bytes((i * 31 + j) % 256 for j in range(length)) for i, length in enumerate((1, 65521, 65522, 131072, 999))]
++    combined = zlib.adler32(parts[0])
++    for part in parts[1:]:
++        combined = image_api_utils._adler32_combine(combined, zlib.adler32(part), len(part))
++    assert combined == zlib.adler32(b"".join(parts))
++
++
++def test_encode_image_base64_bytes_matches_str():
++    from vllm_omni.entrypoints.openai import image_api_utils
++
++    img = Image.fromarray(np.arange(64 * 63 * 3, dtype=np.uint8).reshape(64, 63, 3), mode="RGB")
++    raw_b64 = image_api_utils.encode_image_base64_bytes_with_compression(img, format="png", output_compression=100)
++    str_b64 = image_api_utils.encode_image_base64_with_compression(img, format="png", output_compression=100)
++    assert raw_b64 == str_b64.encode("ascii")
+diff --git a/vllm_omni/diffusion/layers/fused_qk_norm_rope.py b/vllm_omni/diffusion/layers/fused_qk_norm_rope.py
+index 07d714b09..6625b9a47 100644
+--- a/vllm_omni/diffusion/layers/fused_qk_norm_rope.py
++++ b/vllm_omni/diffusion/layers/fused_qk_norm_rope.py
+@@ -1460,7 +1460,15 @@ def fused_qkv_split_norm_rope(
+             pass
+         else:
+             rotary_dim = rope_table.shape[-1]
+-            cos, sin = rope_table.reshape(qkv.shape[0], 2, rotary_dim // 2).transpose(0, 1).contiguous().unbind(0)
++            # Cache the split (cos, sin) views on the request-owned rope_table so
++            # repeated DiT blocks/steps avoid 300 redundant transpose+contiguous copies.
++            cache_key = (qkv.shape[0], rope_table._version, rope_table.device)
++            cached = getattr(rope_table, "_omni_eagle_cos_sin", None)
++            if cached is not None and cached[0] == cache_key:
++                cos, sin = cached[1]
++            else:
++                cos, sin = rope_table.reshape(qkv.shape[0], 2, rotary_dim // 2).transpose(0, 1).contiguous().unbind(0)
++                rope_table._omni_eagle_cos_sin = (cache_key, (cos, sin))
+             q, k, v = eagle_split_norm_rope_concat(
+                 packed,
+                 q_weight,
+diff --git a/vllm_omni/diffusion/layers/indexed_modulation.py b/vllm_omni/diffusion/layers/indexed_modulation.py
+index bba707d76..07cb094b1 100644
+--- a/vllm_omni/diffusion/layers/indexed_modulation.py
++++ b/vllm_omni/diffusion/layers/indexed_modulation.py
+@@ -4,6 +4,8 @@
+ 
+ from __future__ import annotations
+ 
++import os
++
+ import torch
+ from torch.library import Library
+ from vllm.logger import init_logger
+@@ -383,6 +385,122 @@ def _indexed_gate_rms_norm_scale_shift_npu_kernel(
+     )
+ 
+ 
++@triton.jit
++def _indexed_gate_rms_norm_scale_shift_npu_fastvar_kernel(
++    residual_out_ptr,
++    modulated_out_ptr,
++    residual_ptr,
++    gate_ptr,
++    branch_ptr,
++    weight_ptr,
++    shift_ptr,
++    scale_ptr,
++    indices_ptr,
++    hidden_size: tl.constexpr,
++    eps: tl.constexpr,
++    stride_residual_row,
++    stride_gate_row,
++    stride_branch_row,
++    stride_shift_row,
++    stride_scale_row,
++    stride_indices,
++    row_offset,
++    tile: tl.constexpr,
++):
++    """Single-pass NPU tiled kernel: computes variance from the three live UB tiles,
++    eliminating the second GM read of ``residual_out_ptr`` and the ``block_n`` UB buffer."""
++    row = tl.program_id(0) + row_offset
++    index = tl.load(indices_ptr + row * stride_indices)
++    c = tl.arange(0, tile)
++    updated0 = _gated_residual_tile(
++        residual_out_ptr,
++        residual_ptr,
++        gate_ptr,
++        branch_ptr,
++        c,
++        row,
++        index,
++        hidden_size,
++        stride_residual_row,
++        stride_gate_row,
++        stride_branch_row,
++    )
++    updated1 = _gated_residual_tile(
++        residual_out_ptr,
++        residual_ptr,
++        gate_ptr,
++        branch_ptr,
++        tile + c,
++        row,
++        index,
++        hidden_size,
++        stride_residual_row,
++        stride_gate_row,
++        stride_branch_row,
++    )
++    updated2 = _gated_residual_tile(
++        residual_out_ptr,
++        residual_ptr,
++        gate_ptr,
++        branch_ptr,
++        2 * tile + c,
++        row,
++        index,
++        hidden_size,
++        stride_residual_row,
++        stride_gate_row,
++        stride_branch_row,
++    )
++    variance = (
++        tl.sum(updated0 * updated0, axis=0)
++        + tl.sum(updated1 * updated1, axis=0)
++        + tl.sum(updated2 * updated2, axis=0)
++    ) / hidden_size
++    inv = tl.rsqrt(variance + eps)
++    _indexed_affine_tile(
++        modulated_out_ptr,
++        updated0,
++        weight_ptr,
++        shift_ptr,
++        scale_ptr,
++        c,
++        row,
++        index,
++        inv,
++        hidden_size,
++        stride_shift_row,
++        stride_scale_row,
++    )
++    _indexed_affine_tile(
++        modulated_out_ptr,
++        updated1,
++        weight_ptr,
++        shift_ptr,
++        scale_ptr,
++        tile + c,
++        row,
++        index,
++        inv,
++        hidden_size,
++        stride_shift_row,
++        stride_scale_row,
++    )
++    _indexed_affine_tile(
++        modulated_out_ptr,
++        updated2,
++        weight_ptr,
++        shift_ptr,
++        scale_ptr,
++        2 * tile + c,
++        row,
++        index,
++        inv,
++        hidden_size,
++        stride_shift_row,
++        stride_scale_row,
++    )
++
++
+ _NPU_TILED_BLOCK = 1792
+ 
+ _NPU_TILED_VERIFIED_SOC_PREFIXES = ("ascend910_9382",)
+@@ -394,7 +512,14 @@ def _npu_tiled_soc_verified(device: torch.device) -> bool:
+ 
+     The part is read once per device and then cached. A read that fails keeps the whole-row
+     kernel and is not cached, so a part that becomes readable later is still resolved.
++    Set ``VLLM_OMNI_NPU_MODULATION_TILED=1`` (or ``2`` for single-pass UB variance, ``0`` to disable)
++    to override the part gate explicitly.
+     """
++    override = os.environ.get("VLLM_OMNI_NPU_MODULATION_TILED")
++    if override in ("1", "2"):
++        return True
++    if override == "0":
++        return False
+     index = device.index if device.index is not None else torch.npu.current_device()
+     verified = _NPU_TILED_SOC_VERIFIED.get(index)
+     if verified is not None:
+@@ -590,16 +715,27 @@ def _indexed_gate_rms_norm_scale_shift_impl(
+             and residual.dtype == torch.bfloat16
+             and _npu_tiled_soc_verified(residual.device)
+         ):
+-            _launch_row_chunks(
+-                _indexed_gate_rms_norm_scale_shift_npu_kernel,
+-                rows,
+-                residual.device.type,
+-                *args,
+-                block_n=triton.next_power_of_2(hidden_size),
+-                tile=_NPU_TILED_BLOCK,
+-                num_warps=4,
+-                num_stages=1,
+-            )
++            if os.environ.get("VLLM_OMNI_NPU_MODULATION_TILED") == "2":
++                _launch_row_chunks(
++                    _indexed_gate_rms_norm_scale_shift_npu_fastvar_kernel,
++                    rows,
++                    residual.device.type,
++                    *args,
++                    tile=_NPU_TILED_BLOCK,
++                    num_warps=4,
++                    num_stages=1,
++                )
++            else:
++                _launch_row_chunks(
++                    _indexed_gate_rms_norm_scale_shift_npu_kernel,
++                    rows,
++                    residual.device.type,
++                    *args,
++                    block_n=triton.next_power_of_2(hidden_size),
++                    tile=_NPU_TILED_BLOCK,
++                    num_warps=4,
++                    num_stages=1,
++                )
+         else:
+             _launch_row_chunks(
+                 _indexed_gate_rms_norm_scale_shift_kernel,
+diff --git a/vllm_omni/diffusion/models/minimax_h3/adaln_cache.py b/vllm_omni/diffusion/models/minimax_h3/adaln_cache.py
+index e2edbc0ee..74d5303f1 100644
+--- a/vllm_omni/diffusion/models/minimax_h3/adaln_cache.py
++++ b/vllm_omni/diffusion/models/minimax_h3/adaln_cache.py
+@@ -157,7 +157,7 @@ class MiniMaxH3RuntimeAdalnCache(ExactProjectionCache):
+         open_device = (
+             f"cuda:{device.index if device.index is not None else torch.accelerator.current_device_index()}"
+             if device.type == "cuda"
+-            else str(device)
++            else "cpu"
+         )
+         check_request_cancellation()
+         with guard():
+diff --git a/vllm_omni/diffusion/models/minimax_h3/encoder.py b/vllm_omni/diffusion/models/minimax_h3/encoder.py
+index 8e8a0a97c..7011242c7 100644
+--- a/vllm_omni/diffusion/models/minimax_h3/encoder.py
++++ b/vllm_omni/diffusion/models/minimax_h3/encoder.py
+@@ -1316,6 +1316,13 @@ class MiniMaxH3Qwen3VLEncoder(nn.Module):
+                 self._omni_non_block_stager = stager
+             stager.load()
+             return
++        # Skip full-module traversal when resident weights are already on target device.
++        first_param = next(self.text_model.parameters(), None)
++        first_vision_param = next(self.vision.parameters(), None)
++        if (first_param is None or first_param.device == self.device_target) and (
++            first_vision_param is None or first_vision_param.device == self.device_target
++        ):
++            return
+         self.vision.to(self.device_target)
+         self.text_model.to(self.device_target)
+ 
+@@ -1489,6 +1496,7 @@ class MiniMaxH3Qwen3VLEncoder(nn.Module):
+         image_grid_thw: torch.Tensor | None = None,
+         pixel_values_videos: torch.Tensor | None = None,
+         video_grid_thw: torch.Tensor | None = None,
++        return_cpu: bool = True,
+     ) -> torch.Tensor:
+         if not self.is_loaded:
+             raise RuntimeError("MiniMax H3 text encoder is only loaded on the encoder TP ranks")
+@@ -1511,7 +1519,7 @@ class MiniMaxH3Qwen3VLEncoder(nn.Module):
+                 pixel_values_videos=pixel_values_videos,
+                 video_grid_thw=video_grid_thw,
+             )
+-            return hidden.cpu()
++            return hidden.cpu() if return_cpu else hidden
+         finally:
+             torch.backends.cuda.enable_cudnn_sdp(cudnn_sdp_enabled)
+ 
+diff --git a/vllm_omni/diffusion/models/minimax_h3/image_vae.py b/vllm_omni/diffusion/models/minimax_h3/image_vae.py
+index 04f1ff278..01900ba32 100644
+--- a/vllm_omni/diffusion/models/minimax_h3/image_vae.py
++++ b/vllm_omni/diffusion/models/minimax_h3/image_vae.py
+@@ -18,6 +18,7 @@ from __future__ import annotations
+ 
+ import json
+ import math
++import os
+ from collections.abc import Sequence
+ from contextlib import nullcontext
+ from pathlib import Path
+@@ -30,7 +31,10 @@ from safetensors.torch import load_file
+ from torch import nn
+ from vllm.utils.torch_utils import set_default_torch_dtype
+ 
+-from vllm_omni.diffusion.distributed.utils import sync_stage_errors
++try:
++    from vllm_omni.diffusion.distributed.utils import sync_stage_errors
++except ImportError:
++    sync_stage_errors = None  # type: ignore[assignment]
+ from vllm_omni.platforms import current_omni_platform
+ 
+ MINIMAX_H3_IMAGE_VAE_RATIO = 16
+@@ -278,6 +282,17 @@ class _ViT2dDecoder(nn.Module):
+         self.proj_out = nn.Linear(dim, out_channels * self.patch_size**2)
+         # Training-time masking token; part of the checkpoint, unused at inference.
+         self.register_buffer("mask_token", torch.zeros(1, 1, dim))
++        self._rope_cache: dict[tuple[int, int, str, torch.dtype, int], tuple[torch.Tensor, torch.Tensor]] = {}
++
++    @staticmethod
++    def _is_stream_capturing(device: torch.device) -> bool:
++        if device.type == "npu":
++            fn = getattr(getattr(torch, "npu", None), "is_current_stream_capturing", None)
++            return bool(fn()) if callable(fn) else False
++        if device.type == "cuda":
++            fn = getattr(torch.cuda, "is_current_stream_capturing", None)
++            return bool(fn()) if callable(fn) else False
++        return False
+ 
+     @staticmethod
+     def _linear_no_autocast(linear: nn.Linear, x: torch.Tensor, out_dtype: torch.dtype) -> torch.Tensor:
+@@ -292,13 +307,21 @@ class _ViT2dDecoder(nn.Module):
+         num_patches = hidden.shape[1]
+         suffix = [self.register_tokens.expand(batch, -1, -1), torch.zeros_like(hidden[:, :1])]
+         hidden = torch.cat([hidden, *suffix], dim=1)
+-        ids = _token_ids_2d(height, width, x.device, x.dtype)
+-        ids = torch.cat([ids, ids.new_zeros(1, hidden.shape[1] - num_patches, 2)], dim=1)
+         rope_dtype = (
+             torch.get_autocast_dtype(x.device.type) if torch.is_autocast_enabled(x.device.type) else hidden.dtype
+         )
+-        cos, sin = self.pos_embed(ids)
+-        rope = (cos.to(rope_dtype), sin.to(rope_dtype))
++        rope_key = (height, width, str(x.device), rope_dtype, self.pos_embed.inv_freq.data_ptr())
++        rope = self._rope_cache.get(rope_key)
++        if rope is None:
++            ids = _token_ids_2d(height, width, x.device, x.dtype)
++            ids = torch.cat([ids, ids.new_zeros(1, hidden.shape[1] - num_patches, 2)], dim=1)
++            cos, sin = self.pos_embed(ids)
++            rope = (cos.to(rope_dtype), sin.to(rope_dtype))
++            # Never populate persistent cache entries from graph-capture pool memory.
++            if not self._is_stream_capturing(x.device):
++                if len(self._rope_cache) >= 8:
++                    self._rope_cache.pop(next(iter(self._rope_cache)))
++                self._rope_cache[rope_key] = rope
+         for block in self.transformer_blocks:
+             hidden = block(hidden, rope)
+         hidden = self.norm_out(hidden)
+@@ -355,21 +378,54 @@ def _assemble_tiles(rows: list[list[torch.Tensor]], y_overlap: Sequence[int], x_
+         orig = torch.stack([tile for row in rows for tile in row]).view(ny, nx, *first.shape)
+         grid = orig.clone()
+         # The release blends vertically before horizontally, each against the unblended neighbor.
+-        for i, raw_oy in enumerate(y_overlap, start=1):
+-            oy = min(th, raw_oy)
++        uniform_y = bool(y_overlap) and all(o == y_overlap[0] for o in y_overlap)
++        if uniform_y:
++            oy = min(th, y_overlap[0])
+             if oy > 0:
+                 pos = torch.arange(oy, device=first.device, dtype=first.dtype).view(-1, 1)
+-                grid[i, :, ..., :oy, :] = orig[i - 1, :, ..., th - oy :, :] * (1 - pos / oy) + orig[
+-                    i, :, ..., :oy, :
++                grid[1:, :, ..., :oy, :] = orig[:-1, :, ..., th - oy :, :] * (1 - pos / oy) + orig[
++                    1:, :, ..., :oy, :
+                 ] * (pos / oy)
+-        for j, raw_ox in enumerate(x_overlap, start=1):
+-            ox = min(tw, raw_ox)
++        else:
++            for i, raw_oy in enumerate(y_overlap, start=1):
++                oy = min(th, raw_oy)
++                if oy > 0:
++                    pos = torch.arange(oy, device=first.device, dtype=first.dtype).view(-1, 1)
++                    grid[i, :, ..., :oy, :] = orig[i - 1, :, ..., th - oy :, :] * (1 - pos / oy) + orig[
++                        i, :, ..., :oy, :
++                    ] * (pos / oy)
++        uniform_x = bool(x_overlap) and all(o == x_overlap[0] for o in x_overlap)
++        if uniform_x:
++            ox = min(tw, x_overlap[0])
+             if ox > 0:
+                 pos = torch.arange(ox, device=first.device, dtype=first.dtype)
+-                grid[:, j, ..., :, :ox] = orig[:, j - 1, ..., :, tw - ox :] * (1 - pos / ox) + grid[
+-                    :, j, ..., :, :ox
++                grid[:, 1:, ..., :, :ox] = orig[:, :-1, ..., :, tw - ox :] * (1 - pos / ox) + grid[
++                    :, 1:, ..., :, :ox
+                 ] * (pos / ox)
+-        cols = torch.cat([grid[i, :, ..., : th - (y_overlap[i] if i < ny - 1 else 0), :] for i in range(ny)], dim=-2)
++        else:
++            for j, raw_ox in enumerate(x_overlap, start=1):
++                ox = min(tw, raw_ox)
++                if ox > 0:
++                    pos = torch.arange(ox, device=first.device, dtype=first.dtype)
++                    grid[:, j, ..., :, :ox] = orig[:, j - 1, ..., :, tw - ox :] * (1 - pos / ox) + grid[
++                        :, j, ..., :, :ox
++                    ] * (pos / ox)
++        if uniform_y:
++            sy = th - y_overlap[0]
++            # grid[:-1, :, ..., :sy, :] has shape (ny - 1, nx, *lead, sy, tw)
++            lead_dims = list(range(2, grid.ndim - 2))
++            body_y = grid[:-1, :, ..., :sy, :].permute(1, *lead_dims, 0, grid.ndim - 2, grid.ndim - 1)
++            body_y = body_y.reshape(nx, *first.shape[:-2], (ny - 1) * sy, tw)
++            cols = torch.cat((body_y, grid[-1]), dim=-2)
++        else:
++            cols = torch.cat([grid[i, :, ..., : th - (y_overlap[i] if i < ny - 1 else 0), :] for i in range(ny)], dim=-2)
++        if uniform_x:
++            sx = tw - x_overlap[0]
++            # cols[:-1, ..., :, :sx] has shape (nx - 1, *lead, H, sx)
++            lead_dims = list(range(1, cols.ndim - 1))
++            body_x = cols[:-1, ..., :, :sx].permute(*lead_dims, 0, cols.ndim - 1)
++            body_x = body_x.reshape(*first.shape[:-2], cols.shape[-2], (nx - 1) * sx)
++            return torch.cat((body_x, cols[-1]), dim=-1)
+         return torch.cat([cols[j, ..., :, : tw - (x_overlap[j] if j < nx - 1 else 0)] for j in range(nx)], dim=-1)
+ 
+     last_row, last_col = ny - 1, nx - 1
+@@ -416,7 +472,8 @@ class MiniMaxH3ImageVAE(nn.Module):
+         self.latent_channels = channels
+         self.encoder_tiling = bool(config.get("vae_encoder_tiling", 1))
+         self.decoder_tiling = bool(config.get("vae_decoder_tiling", 1))
+-        self.decode_tile_batch_size = 1
++        env_tile_batch = int(os.environ.get("VLLM_OMNI_H3_VAE_TILE_BATCH", "1"))
++        self.decode_tile_batch_size = max(1, env_tile_batch)
+         self.tile_error_group: dist.ProcessGroup | None = None
+         self.tile_size = int(config.get("vae_tile_size", 256))
+         self.tile_overlap_min = int(config.get("vae_tile_overlap_min", 64))
+@@ -456,8 +513,15 @@ class MiniMaxH3ImageVAE(nn.Module):
+     # -- encode -------------------------------------------------------------
+ 
+     def _tiled(
+-        self, x: torch.Tensor, fn, *, latent_in: bool, group: Any = None, tile_batch_size: int = 1
+-    ) -> torch.Tensor:
++        self,
++        x: torch.Tensor,
++        fn,
++        *,
++        latent_in: bool,
++        group: Any = None,
++        tile_batch_size: int = 1,
++        rank0_only_assemble: bool = False,
++    ) -> torch.Tensor | None:
+         """Run ``fn`` over the released tile grid and blend the results.
+ 
+         With a process group of several ranks, tiles are assigned round-robin
+@@ -475,6 +539,10 @@ class MiniMaxH3ImageVAE(nn.Module):
+             for left, tile_w in zip(x_idx, x_len)
+         ]
+         outputs = _run_tiles(tiles, fn, group, tile_batch_size=tile_batch_size, error_group=self.tile_error_group)
++        if rank0_only_assemble:
++            world, rank = _group_world(group)
++            if world > 1 and rank != 0:
++                return None
+         columns = len(x_idx)
+         rows = [outputs[row * columns : (row + 1) * columns] for row in range(len(y_idx))]
+         if latent_in:
+@@ -540,11 +608,20 @@ class MiniMaxH3ImageVAE(nn.Module):
+                 self._decode_graphs = None
+ 
+     @torch.inference_mode()
+-    def decode_latent(self, latent: torch.Tensor, *, group: Any = None, use_cuda_graph: bool = False) -> torch.Tensor:
++    def decode_latent(
++        self,
++        latent: torch.Tensor,
++        *,
++        group: Any = None,
++        use_cuda_graph: bool = False,
++        rank0_only: bool = False,
++    ) -> torch.Tensor | None:
+         """Normalized ``[B, C, 1, h, w]`` latents to ``[B, 3, 16h, 16w]`` pixels in [0, 1].
+ 
+         ``group`` spreads the tiles over its ranks (every rank returns the full
+-        image, decoded from the first rank's latent). ``use_cuda_graph`` replays
++        image, decoded from the first rank's latent, unless ``rank0_only=True``
++        in which case non-zero ranks skip tile assembly and return ``None`` after
++        the collective gather). ``use_cuda_graph`` replays
+         one captured graph per tile shape; the kernels are those of the eager
+         single-tile decode, so the output is unchanged.
+         """
+@@ -567,8 +644,15 @@ class MiniMaxH3ImageVAE(nn.Module):
+         with torch.autocast(device_type=raw.device.type, dtype=torch.bfloat16):
+             if self.decoder_tiling:
+                 decoded = self._tiled(
+-                    raw, decode_tile, latent_in=True, group=group, tile_batch_size=self.decode_tile_batch_size
++                    raw,
++                    decode_tile,
++                    latent_in=True,
++                    group=group,
++                    tile_batch_size=self.decode_tile_batch_size,
++                    rank0_only_assemble=rank0_only,
+                 )
++                if decoded is None:
++                    return None
+             else:
+                 decoded = decode_tile(raw)
+             decoded = decoded.squeeze(2)
+@@ -591,7 +675,7 @@ def _run_tiles(
+     mine = tiles if local_only else tiles[rank::world]
+     local_stage = (
+         sync_stage_errors("MiniMax H3 image VAE tiles", error_group, torch.zeros(1, dtype=torch.int32, device="cpu"))
+-        if tile_batch_size > 1 and error_group is not None and world > 1
++        if sync_stage_errors is not None and tile_batch_size > 1 and error_group is not None and world > 1
+         else nullcontext()
+     )
+     with local_stage:
+diff --git a/vllm_omni/diffusion/models/minimax_h3/pipeline_minimax_h3_image.py b/vllm_omni/diffusion/models/minimax_h3/pipeline_minimax_h3_image.py
+index 827997c5d..85b483176 100644
+--- a/vllm_omni/diffusion/models/minimax_h3/pipeline_minimax_h3_image.py
++++ b/vllm_omni/diffusion/models/minimax_h3/pipeline_minimax_h3_image.py
+@@ -425,23 +425,26 @@ class MiniMaxH3ImagePipeline(
+             from vllm_omni.diffusion.attention.backends.flash_attn import (
+                 FlashAttentionBackend,
+             )
++            from vllm_omni.diffusion.attention.backends.sdpa import TorchSDPABackend
+ 
+             parallel = od_config.parallel_config
++            is_npu = current_omni_platform.is_npu()
++            allowed_backends = (FlashAttentionBackend, TorchSDPABackend) if is_npu else (FlashAttentionBackend,)
+             if (
+-                not current_omni_platform.is_cuda()
++                not (current_omni_platform.is_cuda() or is_npu)
+                 or transformer_quant_config is not None
+                 or self.transformer._diffusers_weights
+                 or od_config.diffusion_kv_cache_dtype not in (None, "auto", "float")
+-                or get_tensor_model_parallel_world_size() not in (1, 2, 4)
+-                or parallel.sequence_parallel_size != 1
+-                or parallel.data_parallel_size != 1
++                or get_tensor_model_parallel_world_size() not in ((1, 2, 4, 8) if is_npu else (1, 2, 4))
++                or (not is_npu and (parallel.sequence_parallel_size != 1 or parallel.data_parallel_size != 1))
+                 or any(
+-                    block.attn.attention.attn_backend is not FlashAttentionBackend
++                    block.attn.attention.attn_backend not in allowed_backends
+                     for block in self.transformer.token_refiner.blocks
+                 )
+             ):
+                 raise ValueError(
+-                    "Text reuse requires native unquantized CUDA Flash TP1, TP2, or TP4 with USP1/DP1",
++                    "Text reuse requires native unquantized CUDA (TP1/2/4, USP1/DP1, Flash) "
++                    "or NPU (TP1/2/4/8, Flash/SDPA)",
+                 )
+         self._online_adaln = self.transformer.adaln_cache.online_checkpoint
+         independent = self.transformer.independently_managed_offload_paths()
+@@ -486,6 +489,7 @@ class MiniMaxH3ImagePipeline(
+ 
+         dit_group, rank, dit_world = _dit_rank_world()
+         self._dit_rank = rank
++        self._dit_world = dit_world
+         tile_parallel = (od_config.additional_config or {}).get("vae_tile_parallel", True)
+         if type(tile_parallel) is not bool:
+             raise ValueError(f"vae_tile_parallel must be a bool, got {tile_parallel!r}")
+@@ -750,6 +754,8 @@ class MiniMaxH3ImagePipeline(
+             counts = [int(row.prod()) // merge for row in vision["image_grid_thw"]]
+         ids, tags, text_len = minimax_h3_image_presentation(self.tokenizer, prompt=prompt, image_token_counts=counts)
+         hidden = None
++        all_ranks_encode = getattr(self, "_dit_world", None) == self.text_encoder_tp_size
++        keep_on_device = all_ranks_encode and isinstance(self.text_encoder, MiniMaxH3Qwen3VLEncoder)
+         if self._dit_rank < self.text_encoder_tp_size:
+             if getattr(self, "_model_cpu_offload_modules", None):
+                 hidden = self.text_encoder(ids, **vision)
+@@ -758,8 +764,13 @@ class MiniMaxH3ImagePipeline(
+                     hidden = self.text_encoder.encode_ids(ids, **vision)
+             else:
+                 self.text_encoder.load_to_device()
+-                hidden = self.text_encoder.encode_ids(ids, **vision)
++                if keep_on_device:
++                    hidden = self.text_encoder.encode_ids(ids, return_cpu=False, **vision)
++                else:
++                    hidden = self.text_encoder.encode_ids(ids, **vision)
+             hidden = hidden[:text_len]
++        if keep_on_device and hidden is not None:
++            return hidden.to(device=self.device, dtype=torch.bfloat16), tags
+         hidden = _broadcast_tensor(hidden, dtype=torch.bfloat16, device=self.device)
+         return hidden.cpu(), tags
+ 
+@@ -903,15 +914,27 @@ class MiniMaxH3ImagePipeline(
+         if parsed["output_type"] == "latent":
+             return DiffusionOutput(output=latent)
+         check_request_cancellation()
+-        pixels = self.vae.decode_latent(latent, group=self._vae_group, use_cuda_graph=self._vae_cuda_graph)
++        rank0_only = os.environ.get("VLLM_OMNI_NPU_H3_RANK0_VAE_POST") == "1" and self._vae_group is not None
++        pixels = self.vae.decode_latent(
++            latent,
++            group=self._vae_group,
++            use_cuda_graph=self._vae_cuda_graph,
++            rank0_only=rank0_only,
++        )
++        if pixels is None:
++            return DiffusionOutput(output=None)
+         # Quantize on the device (the same FP32 arithmetic as on the host) so
+         # only uint8 bytes cross to the host.
+         pixels = minimax_h3_quantize_image(pixels)
+         if (canvas_w, canvas_h) != (parsed["width"], parsed["height"]):
+             pixels = minimax_h3_resize_image_output(pixels, parsed["width"], parsed["height"])
+-        # Pack HWC on the host: device-side packing before the transfer can
+-        # stall repeated native-4K requests on Rubin.
+-        pixels = pixels.cpu().permute(0, 2, 3, 1).contiguous()
++        if pixels.device.type == "npu":
++            # Permute CHW -> HWC on NPU before D2H to avoid 50 MB CPU transpose overhead.
++            pixels = pixels.permute(0, 2, 3, 1).contiguous().cpu()
++        else:
++            # Pack HWC on the host: device-side packing before the transfer can
++            # stall repeated native-4K requests on Rubin.
++            pixels = pixels.cpu().permute(0, 2, 3, 1).contiguous()
+         return DiffusionOutput(output=pixels)
+ 
+ 
+diff --git a/vllm_omni/entrypoints/openai/api_server.py b/vllm_omni/entrypoints/openai/api_server.py
+index 1b611ec22..e05c023b4 100644
+--- a/vllm_omni/entrypoints/openai/api_server.py
++++ b/vllm_omni/entrypoints/openai/api_server.py
+@@ -135,6 +135,7 @@ from vllm_omni.entrypoints.openai.errors import (
+ )
+ from vllm_omni.entrypoints.openai.image_api_utils import (
+     SUPPORTED_LAYERED_RESOLUTIONS,
++    encode_image_base64_bytes_with_compression,
+     encode_image_base64_with_compression,
+     encode_image_with_compression,
+     parse_size,
+@@ -2396,12 +2397,41 @@ def _build_image_response_metrics(
+     return metrics
+ 
+ 
++def _serialize_image_response_with_raw_b64(
++    response: ImageGenerationResponse,
++    raw_b64_payloads: list[bytes],
++    sentinels: list[bytes],
++) -> Response:
++    """Splice ASCII base64 bytes directly into the serialized JSON envelope.
++
++    Avoids decoding 67+ MB base64 payloads into Python str and rescanning every
++    character during JSON string escaping.
++    """
++    payload_dict = response.model_dump(mode="json")
++    try:
++        import orjson
++
++        envelope = orjson.dumps(payload_dict)
++    except ImportError:
++        envelope = json.dumps(payload_dict, separators=(",", ":")).encode("utf-8")
++    parts: list[bytes] = []
++    cursor = 0
++    for sentinel, raw_b64 in zip(sentinels, raw_b64_payloads, strict=True):
++        idx = envelope.index(sentinel, cursor)
++        parts.append(envelope[cursor:idx])
++        parts.append(raw_b64)
++        cursor = idx + len(sentinel)
++    parts.append(envelope[cursor:])
++    return Response(content=b"".join(parts), media_type="application/json")
++
++
+ def _image_json_response(response: Any) -> Any:
+     """Serialize an image response with orjson.
+ 
+     Image responses carry multi-megabyte base64 strings, which the default
+     FastAPI JSON path (``json.dumps``) serializes several times slower. The
+-    JSON document is the same; streaming responses pass through unchanged.
++    JSON document is the same; streaming and pre-serialized responses pass
++    through unchanged.
+     """
+     if not isinstance(response, ImageGenerationResponse):
+         return response
+@@ -2419,7 +2449,8 @@ def _build_image_generation_response(
+     stage_durations: Any,
+     peak_memory_mb: Any,
+     response_metrics: Any = None,
+-) -> ImageGenerationResponse | StreamingResponse:
++    direct_json_bytes: bool = False,
++) -> ImageGenerationResponse | StreamingResponse | Response:
+     """Encode generated images and apply the requested response format."""
+     output_format = _choose_output_format(request.output_format or "png", None)
+     if request.response_format == ResponseFormat.FILE:
+@@ -2433,15 +2464,29 @@ def _build_image_generation_response(
+             output_format,
+         )
+ 
+-    image_data = [
+-        ImageData(
+-            b64_json=encode_image_base64_with_compression(
+-                image, format=output_format, output_compression=request.output_compression
+-            ),
+-            revised_prompt=None,
+-        )
+-        for image in images
+-    ]
++    raw_b64_payloads: list[bytes] = []
++    sentinels: list[bytes] = []
++    if direct_json_bytes:
++        image_data = []
++        for idx, image in enumerate(images):
++            marker = f"__VLLM_OMNI_B64_{idx}_{id(image)}__"
++            raw_b64_payloads.append(
++                encode_image_base64_bytes_with_compression(
++                    image, format=output_format, output_compression=request.output_compression
++                )
++            )
++            sentinels.append(marker.encode("ascii"))
++            image_data.append(ImageData(b64_json=marker, revised_prompt=None))
++    else:
++        image_data = [
++            ImageData(
++                b64_json=encode_image_base64_with_compression(
++                    image, format=output_format, output_compression=request.output_compression
++                ),
++                revised_prompt=None,
++            )
++            for image in images
++        ]
+     response_kwargs: dict[str, Any] = {
+         "created": int(time.time()),
+         "data": image_data,
+@@ -2455,7 +2500,10 @@ def _build_image_generation_response(
+     size = _generated_size_str(images, request.size)
+     if size is not None:
+         response_kwargs["size"] = size
+-    return ImageGenerationResponse(**response_kwargs)
++    response = ImageGenerationResponse(**response_kwargs)
++    if direct_json_bytes:
++        return _serialize_image_response_with_raw_b64(response, raw_b64_payloads, sentinels)
++    return response
+ 
+ 
+ @router.post(
+@@ -2687,6 +2735,7 @@ async def generate_images(
+                 stage_durations=stage_durations,
+                 peak_memory_mb=peak_memory_mb,
+                 response_metrics=response_metrics,
++                direct_json_bytes=True,
+             )
+         )
+ 
+diff --git a/vllm_omni/entrypoints/openai/image_api_utils.py b/vllm_omni/entrypoints/openai/image_api_utils.py
+index d21e64af4..05c2f4cb6 100644
+--- a/vllm_omni/entrypoints/openai/image_api_utils.py
++++ b/vllm_omni/entrypoints/openai/image_api_utils.py
+@@ -79,13 +79,13 @@ def encode_image_base64(image: PIL.Image.Image, *, output_compression: int | Non
+     """Encode a generated image as a base64 PNG for a Chat response."""
+     compress_level = _png_compress_level(output_compression) if output_compression is not None else None
+     if compress_level == 0 and image.mode in _UNCOMPRESSED_PNG_MODES and not image.info:
+-        return base64.b64encode(encode_png_uncompressed(image)).decode("utf-8")
++        return _b64encode_str(encode_png_uncompressed(image))
+ 
+     # Pillow handles palette images and ancillary chunks such as tRNS and iCCP.
+     save_kwargs = {} if compress_level is None else {"compress_level": compress_level}
+     with io.BytesIO() as buffer:
+         image.save(buffer, format="PNG", **save_kwargs)
+-        return base64.b64encode(buffer.getbuffer()).decode("utf-8")
++        return _b64encode_str(buffer.getbuffer())
+ 
+ 
+ def prepare_image_for_output_format(image: PIL.Image.Image, format: str) -> PIL.Image.Image:
+@@ -126,11 +126,49 @@ def encode_image_with_compression(
+         return buffer.getvalue()
+ 
+ 
++def encode_image_base64_bytes_with_compression(
++    image: PIL.Image.Image, format: str = "png", output_compression: int = 100
++) -> bytes:
++    """Encode a PIL image as ASCII base64 bytes with the requested format and compression."""
++    return _b64encode_bytes(encode_image_with_compression(image, format, output_compression))
++
++
+ def encode_image_base64_with_compression(
+     image: PIL.Image.Image, format: str = "png", output_compression: int = 100
+ ) -> str:
+     """Encode a PIL image as base64 with the requested format and compression."""
+-    return base64.b64encode(encode_image_with_compression(image, format, output_compression)).decode("utf-8")
++    return encode_image_base64_bytes_with_compression(image, format, output_compression).decode("ascii")
++
++
++_MOD_ADLER = 65521
++_B64_PARALLEL_THRESHOLD = 1 << 20
++
++
++def _adler32_combine(adler1: int, adler2: int, len2: int) -> int:
++    """Combine two Adler-32 checksums (RFC 1950) without rescanning."""
++    rem = len2 % _MOD_ADLER
++    sum1 = adler1 & 0xFFFF
++    sum2 = (rem * sum1) % _MOD_ADLER
++    sum1 = (sum1 + (adler2 & 0xFFFF) + _MOD_ADLER - 1) % _MOD_ADLER
++    sum2 = (sum2 + ((adler1 >> 16) & 0xFFFF) + ((adler2 >> 16) & 0xFFFF) + _MOD_ADLER - rem) % _MOD_ADLER
++    return (sum2 << 16) | sum1
++
++
++def _b64encode_bytes(data: bytes | bytearray | memoryview) -> bytes:
++    """Base64-encode bytes to ASCII bytes, parallelized on 3-byte boundaries for large payloads."""
++    view = memoryview(data)
++    size = len(view)
++    if size < _B64_PARALLEL_THRESHOLD:
++        return base64.b64encode(view)
++    raw_step = -(-size // _PNG_THREADS)
++    step = ((raw_step + 2) // 3) * 3
++    slices = [view[start : min(size, start + step)] for start in range(0, size, step)]
++    return b"".join(_png_pool().map(base64.b64encode, slices))
++
++
++def _b64encode_str(data: bytes | bytearray | memoryview) -> str:
++    """Base64-encode bytes to ASCII str, parallelized on 3-byte boundaries for large payloads."""
++    return _b64encode_bytes(data).decode("ascii")
+ 
+ 
+ # PIL mode -> (PNG color type, channels) for 8-bit images.
+@@ -159,15 +197,6 @@ if hasattr(os, "register_at_fork"):
+     os.register_at_fork(after_in_child=_drop_png_pool_after_fork)
+ 
+ 
+-def _parallel_ranges(fn, total: int) -> None:
+-    """Run ``fn(start, stop)`` over ``total`` items split across the pool (numpy
+-    copies and zlib checksums release the GIL)."""
+-    if total <= 0:
+-        return
+-    step = -(-total // _PNG_THREADS)
+-    list(_png_pool().map(lambda index: fn(index * step, min(total, (index + 1) * step)), range(-(-total // step))))
+-
+-
+ def _encode_rgb_png_single_idat(image: PIL.Image.Image, stream_size: int) -> memoryview:
+     width, height = image.size
+     # The raw encoder zero-pads each row to this stride. Prefix a zero and
+@@ -217,63 +246,95 @@ def encode_png_uncompressed(image: PIL.Image.Image) -> memoryview:
+         stream_size = 2 + scanline_bytes + 5 * blocks + 4
+         if stream_size <= _IDAT_CHUNK:
+             return _encode_rgb_png_single_idat(image, stream_size)
+-    pixels = np.frombuffer(image.tobytes(), dtype=np.uint8).reshape(height, width * channels)
+-    raw = np.empty((height, 1 + width * channels), dtype=np.uint8)
+-
+-    def fill_rows(start: int, stop: int) -> None:
++    pixels = np.asarray(image, dtype=np.uint8).reshape(height, width * channels)
++    row_stride = 1 + width * channels
++    raw = np.empty((height, row_stride), dtype=np.uint8)
++    row_step = max(1, -(-height // _PNG_THREADS))
++    row_ranges = [(start, min(height, start + row_step)) for start in range(0, height, row_step)]
++
++    def fill_and_adler(bounds: tuple[int, int]) -> int:
++        start, stop = bounds
+         raw[start:stop, 0] = 0
+         raw[start:stop, 1:] = pixels[start:stop]
+-
+-    _parallel_ranges(fill_rows, height)
+-    raw = raw.reshape(-1)
+-    size = raw.size
++        return zlib.adler32(memoryview(raw[start:stop]))
++
++    if row_ranges:
++        adlers = list(_png_pool().map(fill_and_adler, row_ranges))
++        total_adler = adlers[0]
++        for (start, stop), part_adler in zip(row_ranges[1:], adlers[1:]):
++            total_adler = _adler32_combine(total_adler, part_adler, (stop - start) * row_stride)
++    else:
++        total_adler = 1
++
++    raw_flat = raw.reshape(-1)
++    size = raw_flat.size
+     blocks = max(1, -(-size // _STORED_BLOCK))
+-    lengths = np.full(blocks, _STORED_BLOCK, dtype=np.int64)
+-    lengths[-1] = size - _STORED_BLOCK * (blocks - 1)
+-    headers = np.zeros((blocks, 5), dtype=np.uint8)
+-    headers[-1, 0] = 1  # BFINAL
+-    headers[:, 1], headers[:, 2] = lengths & 0xFF, lengths >> 8
+-    headers[:, 3], headers[:, 4] = ~lengths & 0xFF, (~lengths >> 8) & 0xFF
+-    stream = np.empty(2 + size + 5 * blocks + 4, dtype=np.uint8)
+-    stream[:2] = (0x78, 0x01)
+-    body = stream[2:-4]
+-    full = blocks - 1
+-    if full:
+-        grid = body[: full * (_STORED_BLOCK + 5)].reshape(full, _STORED_BLOCK + 5)
+-
+-        def fill_blocks(start: int, stop: int) -> None:
+-            grid[start:stop, :5] = headers[start:stop]
+-            grid[start:stop, 5:] = raw[start * _STORED_BLOCK : stop * _STORED_BLOCK].reshape(
+-                stop - start, _STORED_BLOCK
+-            )
+-
+-        _parallel_ranges(fill_blocks, full)
+-    tail = body[full * (_STORED_BLOCK + 5) :]
+-    tail[:5] = headers[-1]
+-    tail[5:] = raw[full * _STORED_BLOCK :]
+-    stream[-4:] = np.frombuffer(struct.pack(">I", zlib.adler32(raw)), dtype=np.uint8)
++    # Align each IDAT chunk to complete stored deflate blocks so workers write
++    # directly into the final PNG buffer and compute CRCs while data is cache-hot.
++    blocks_per_chunk = max(1, -(-blocks // _PNG_THREADS))
++    chunk_specs: list[tuple[int, int, int, bool, bool, int]] = []
++    for chunk_idx in range(-(-blocks // blocks_per_chunk)):
++        b0 = chunk_idx * blocks_per_chunk
++        b1 = min(blocks, (chunk_idx + 1) * blocks_per_chunk)
++        p0 = b0 * _STORED_BLOCK
++        p1 = min(size, b1 * _STORED_BLOCK)
++        is_first = chunk_idx == 0
++        is_last = b1 == blocks
++        payload_len = (2 if is_first else 0) + (b1 - b0) * 5 + (p1 - p0) + (4 if is_last else 0)
++        chunk_specs.append((b0, b1, p0, is_first, is_last, payload_len))
+ 
+     ihdr = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
+     head = b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr)
+     end = _png_chunk(b"IEND", b"")
+-    chunks = -(-stream.size // _IDAT_CHUNK)
+-    output = np.empty(len(head) + stream.size + 12 * chunks + len(end), dtype=np.uint8)
++    total_idat_bytes = sum(12 + spec[5] for spec in chunk_specs)
++    output = np.empty(len(head) + total_idat_bytes + len(end), dtype=np.uint8)
+     output[: len(head)] = np.frombuffer(head, dtype=np.uint8)
+     output[output.size - len(end) :] = np.frombuffer(end, dtype=np.uint8)
+-    idat_crc = zlib.crc32(b"IDAT")
++    offsets: list[int] = []
++    cursor = len(head)
++    for spec in chunk_specs:
++        offsets.append(cursor)
++        cursor += 12 + spec[5]
+ 
+-    def write_chunk(index: int) -> None:
+-        start, stop = index * _IDAT_CHUNK, min(stream.size, (index + 1) * _IDAT_CHUNK)
+-        offset = len(head) + index * (_IDAT_CHUNK + 12)
+-        payload = stream[start:stop]
++    idat_crc = zlib.crc32(b"IDAT")
++    adler_bytes = np.frombuffer(struct.pack(">I", total_adler), dtype=np.uint8)
++
++    def write_chunk(item: tuple[int, tuple[int, int, int, bool, bool, int]]) -> None:
++        offset, (b0, b1, p0, is_first, is_last, payload_len) = item
++        output[offset : offset + 8] = np.frombuffer(struct.pack(">I", payload_len) + b"IDAT", dtype=np.uint8)
++        payload = output[offset + 8 : offset + 8 + payload_len]
++        pos = 0
++        if is_first:
++            payload[0], payload[1] = 0x78, 0x01
++            pos = 2
++        n_full = (b1 - b0) - (1 if is_last else 0)
++        if n_full > 0:
++            grid = payload[pos : pos + n_full * (_STORED_BLOCK + 5)].reshape(n_full, _STORED_BLOCK + 5)
++            grid[:, 0] = 0
++            grid[:, 1] = _STORED_BLOCK & 0xFF
++            grid[:, 2] = _STORED_BLOCK >> 8
++            grid[:, 3] = (~_STORED_BLOCK) & 0xFF
++            grid[:, 4] = (~_STORED_BLOCK >> 8) & 0xFF
++            grid[:, 5:] = raw_flat[p0 : p0 + n_full * _STORED_BLOCK].reshape(n_full, _STORED_BLOCK)
++            pos += n_full * (_STORED_BLOCK + 5)
++        if is_last:
++            last_start = (blocks - 1) * _STORED_BLOCK
++            last_len = size - last_start
++            payload[pos] = 1
++            payload[pos + 1] = last_len & 0xFF
++            payload[pos + 2] = last_len >> 8
++            payload[pos + 3] = (~last_len) & 0xFF
++            payload[pos + 4] = (~last_len >> 8) & 0xFF
++            if last_len:
++                payload[pos + 5 : pos + 5 + last_len] = raw_flat[last_start:]
++            pos += 5 + last_len
++            payload[pos : pos + 4] = adler_bytes
+         crc = zlib.crc32(memoryview(payload), idat_crc) & 0xFFFFFFFF
+-        output[offset : offset + 8] = np.frombuffer(struct.pack(">I", stop - start) + b"IDAT", dtype=np.uint8)
+-        output[offset + 8 : offset + 8 + payload.size] = payload
+-        output[offset + 8 + payload.size : offset + 12 + payload.size] = np.frombuffer(
++        output[offset + 8 + payload_len : offset + 12 + payload_len] = np.frombuffer(
+             struct.pack(">I", crc), dtype=np.uint8
+         )
+ 
+-    list(_png_pool().map(write_chunk, range(chunks)))
++    list(_png_pool().map(write_chunk, zip(offsets, chunk_specs)))
+     return output.data.cast("B")
+ 
+ 
+diff --git a/vllm_omni/platforms/npu/models/minimax_h3.py b/vllm_omni/platforms/npu/models/minimax_h3.py
+index a89768096..67ca7c038 100644
+--- a/vllm_omni/platforms/npu/models/minimax_h3.py
++++ b/vllm_omni/platforms/npu/models/minimax_h3.py
+@@ -5,6 +5,7 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ from typing import Any
+ 
+ import torch
+@@ -21,6 +22,7 @@ logger = init_logger(__name__)
+ _ROPE_PATCHED = False
+ _SDPA_PATCHED = False
+ _SWIGLU_PATCHED = False
++_QKV_PATCHED = False
+ 
+ 
+ def _apply_rotary_pos_emb_npu(
+@@ -114,3 +116,51 @@ def apply_minimax_h3_qwen3vl_swiglu_patch() -> None:
+ 
+     encoder.MiniMaxH3Qwen3VLTextMLP.forward = _forward_minimax_h3_qwen3vl_text_mlp_npu  # type: ignore[method-assign]
+     _SWIGLU_PATCHED = True
++
++
++def _forward_minimax_h3_qwen3vl_text_attn_npu(
++    self: Any,
++    hidden_states: torch.Tensor,
++    position_embeddings: tuple[torch.Tensor, torch.Tensor],
++) -> torch.Tensor:
++    """Run Qwen3-VL text attention with one packed QKV GEMM on Ascend NPU."""
++    from vllm_omni.diffusion.models.minimax_h3 import encoder
++
++    input_shape = hidden_states.shape[:-1]
++    hidden_shape = (*input_shape, -1, self.head_dim)
++    q_local = self.qkv_proj.local_num_heads * self.head_dim
++    kv_local = self.qkv_proj.local_num_kv_heads * self.head_dim
++    query, key, value = self.qkv_proj(hidden_states).split(
++        (q_local, kv_local, kv_local),
++        dim=-1,
++    )
++    query_states = self.q_norm(query.view(hidden_shape)).transpose(1, 2)
++    key_states = self.k_norm(key.view(hidden_shape)).transpose(1, 2)
++    value_states = value.view(hidden_shape).transpose(1, 2)
++
++    cos, sin = position_embeddings
++    query_states, key_states = encoder._apply_rotary_pos_emb(query_states, key_states, cos, sin)
++
++    attn_output = encoder._scaled_dot_product_attention(query_states, key_states, value_states)
++    attn_output = attn_output.transpose(1, 2).reshape(*input_shape, -1).contiguous()
++    return self.o_proj(attn_output)
++
++
++def apply_minimax_h3_qwen3vl_qkv_patch(*, force: bool = False) -> bool:
++    """Optionally route Qwen3-VL text attention to one packed QKV GEMM.
++
++    Opt-in via ``VLLM_OMNI_NPU_H3_FUSED_QKV=1`` (or ``force=True``) so
++    default numerics remain bit-identical to the split-GEMM reference.
++    """
++    global _QKV_PATCHED
++    if _QKV_PATCHED:
++        return True
++    if not force and os.environ.get("VLLM_OMNI_NPU_H3_FUSED_QKV") != "1":
++        return False
++
++    from vllm_omni.diffusion.models.minimax_h3 import encoder
++
++    encoder.MiniMaxH3Qwen3VLTextAttention.forward = _forward_minimax_h3_qwen3vl_text_attn_npu  # type: ignore[method-assign]
++    _QKV_PATCHED = True
++    logger.info("Applied NPU packed QKV GEMM patch for MiniMax H3 Qwen3-VL text encoder")
++    return True
+diff --git a/vllm_omni/platforms/npu/models/minimax_h3_image.py b/vllm_omni/platforms/npu/models/minimax_h3_image.py
+index 018f974ed..acad05402 100644
+--- a/vllm_omni/platforms/npu/models/minimax_h3_image.py
++++ b/vllm_omni/platforms/npu/models/minimax_h3_image.py
+@@ -47,6 +47,105 @@ def _npu_runtime_settings(*, disable_internal_format: bool, disable_jit_compile:
+         yield
+ 
+ 
++def _install_vae_fused_ops(vae: nn.Module) -> None:
++    """Route MiniMax H3 image VAE decoder norms, RoPE, and SwiGLU to Ascend fused kernels."""
++    from vllm_omni.diffusion.models.minimax_h3.image_vae import _apply_rope, _fp32_norm
++    from vllm_omni.diffusion.models.minimax_h3.ops.vae.qk_norm_rope import (
++        try_rms_norm_npu,
++        try_rotary_npu,
++    )
++
++    decoder = vae.decoder
++    if getattr(decoder, "_h3_npu_fused_ops_installed", False):
++        return
++
++    def _fused_block_forward(self, x: torch.Tensor, rope: tuple[torch.Tensor, torch.Tensor]) -> torch.Tensor:
++        h1 = try_rms_norm_npu(x, self.norm1.weight, self.norm1.eps)
++        if h1 is None:
++            h1 = _fp32_norm(self.norm1, x)
++        x = x + self.attn(h1, rope) * self.scale1
++        h2 = try_rms_norm_npu(x, self.norm2.weight, self.norm2.eps)
++        if h2 is None:
++            h2 = _fp32_norm(self.norm2, x)
++        return x + self.ff(h2) * self.scale2
++
++    def _fused_attn_forward(self, x: torch.Tensor, rope: tuple[torch.Tensor, torch.Tensor]) -> torch.Tensor:
++        batch, seq, _ = x.shape
++        qkv = self.to_qkv(x).view(batch, seq, self.heads, 3 * self.dim_head)
++        q, k, v = torch.chunk(qkv, 3, dim=-1)
++        unit_gamma = self._npu_unit_gamma
++        q_normed = try_rms_norm_npu(q, unit_gamma, self.norm_q.eps, unit_gamma=True)
++        if q_normed is None:
++            q_normed = _fp32_norm(self.norm_q, q)
++        k_normed = try_rms_norm_npu(k, unit_gamma, self.norm_k.eps, unit_gamma=True)
++        if k_normed is None:
++            k_normed = _fp32_norm(self.norm_k, k)
++        q_rot = try_rotary_npu(q_normed, rope)
++        q = q_rot if q_rot is not None else _apply_rope(q_normed, *rope)
++        k_rot = try_rotary_npu(k_normed, rope)
++        k = k_rot if k_rot is not None else _apply_rope(k_normed, *rope)
++        out = torch.nn.functional.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2))
++        return self.to_out(out.transpose(1, 2).reshape(batch, seq, -1))
++
++    def _fused_ff_forward(self, x: torch.Tensor) -> torch.Tensor:
++        gate_up = self.w1(x)
++        if gate_up.device.type == "npu" and gate_up.dtype in (torch.float16, torch.bfloat16, torch.float32):
++            import torch_npu
++
++            return self.w2(torch_npu.npu_swiglu(gate_up, dim=-1))
++        gate, up = gate_up.chunk(2, dim=-1)
++        return self.w2(torch.nn.functional.silu(gate).mul_(up))
++
++    for block in decoder.transformer_blocks:
++        attn = block.attn
++        if not hasattr(attn, "_npu_unit_gamma"):
++            attn.register_buffer(
++                "_npu_unit_gamma",
++                torch.ones(attn.dim_head, dtype=torch.float32, device=attn.to_qkv.weight.device),
++                persistent=False,
++            )
++        attn.forward = MethodType(_fused_attn_forward, attn)
++        block.ff.forward = MethodType(_fused_ff_forward, block.ff)
++        block.forward = MethodType(_fused_block_forward, block)
++
++    decoder._h3_npu_fused_ops_installed = True
++    logger.info(
++        "Installed NPU fused RMSNorm/RoPE/SwiGLU kernels on %d MiniMax H3 image VAE decoder blocks",
++        len(decoder.transformer_blocks),
++    )
++
++
++def _wrap_vae_runtime_settings(
++    vae: nn.Module, *, disable_internal_format: bool, disable_jit_compile: bool
++) -> None:
++    """Scope NPU internal-format / JIT toggles strictly around VAE encode/decode."""
++    if getattr(vae, "_h3_npu_vae_runtime_wrapped", False):
++        return
++    if not (disable_internal_format or disable_jit_compile):
++        return
++
++    original_decode = vae.decode_latent
++    original_encode = vae.encode_image_latent
++
++    def scoped_decode(module, *args, **kwargs):
++        with _npu_runtime_settings(
++            disable_internal_format=disable_internal_format,
++            disable_jit_compile=disable_jit_compile,
++        ):
++            return original_decode(*args, **kwargs)
++
++    def scoped_encode(module, *args, **kwargs):
++        with _npu_runtime_settings(
++            disable_internal_format=disable_internal_format,
++            disable_jit_compile=disable_jit_compile,
++        ):
++            return original_encode(*args, **kwargs)
++
++    vae.decode_latent = MethodType(scoped_decode, vae)
++    vae.encode_image_latent = MethodType(scoped_encode, vae)
++    vae._h3_npu_vae_runtime_wrapped = True
++
++
+ def apply_minimax_h3_image_graphs(model: nn.Module, od_config: OmniDiffusionConfig) -> None:
+     """Validate H3 graph admission and install forward-scoped runtime controls.
+ 
+@@ -71,6 +170,12 @@ def apply_minimax_h3_image_graphs(model: nn.Module, od_config: OmniDiffusionConf
+     disable_jit_compile = additional.get("npu_disable_jit_compile", False)
+     if type(disable_jit_compile) is not bool:
+         raise ValueError("npu_disable_jit_compile must be a bool")
++    vae_only_runtime = additional.get("npu_vae_only_runtime_settings", False)
++    if type(vae_only_runtime) is not bool:
++        raise ValueError("npu_vae_only_runtime_settings must be a bool")
++    vae_fused_ops = additional.get("npu_vae_fused_ops", False)
++    if type(vae_fused_ops) is not bool:
++        raise ValueError("npu_vae_fused_ops must be a bool")
+     enabled = enabled and not od_config.enforce_eager and od_config.enable_cuda_graph_decode
+     if enabled:
+         reason = None
+@@ -100,12 +205,17 @@ def apply_minimax_h3_image_graphs(model: nn.Module, od_config: OmniDiffusionConf
+             raise ValueError("Batched VAE encoder currently requires reduced precision")
+         if type(stream_count) is not int or not 1 <= stream_count <= 8:
+             raise ValueError("npu_vae_tile_streams must be an integer in [1, 8]")
+-        if type(batch_size) is not int or batch_size not in (1, 2, 4, 8, 16, 32):
+-            raise ValueError("npu_vae_tile_batch must be 1, 2, 4, 8, 16, or 32")
++        if type(batch_size) is not int or batch_size not in (1, 2, 4, 8, 16, 32, 64):
++            raise ValueError("npu_vae_tile_batch must be 1, 2, 4, 8, 16, 32, or 64")
+         if batch_size > 1 and stream_count > 1:
+             raise ValueError("VAE tile batching and multiple streams must be evaluated independently")
+ 
+-    if deterministic or enabled or disable_internal_format or disable_jit_compile:
++    effective_disable_internal = enabled or disable_internal_format
++    effective_disable_jit = enabled or disable_jit_compile
++    forward_disable_internal = False if vae_only_runtime else effective_disable_internal
++    forward_disable_jit = False if vae_only_runtime else effective_disable_jit
++
++    if deterministic or forward_disable_internal or forward_disable_jit:
+         original_forward = model.forward
+ 
+         def runtime_forward(module: nn.Module, request: DiffusionRequestBatch) -> DiffusionOutput:
+@@ -118,15 +228,24 @@ def apply_minimax_h3_image_graphs(model: nn.Module, od_config: OmniDiffusionConf
+                     restore.callback(torch.use_deterministic_algorithms, previous, warn_only=warn_only)
+                     torch.use_deterministic_algorithms(True)
+                 with _npu_runtime_settings(
+-                    disable_internal_format=enabled or disable_internal_format,
+-                    disable_jit_compile=enabled or disable_jit_compile,
++                    disable_internal_format=forward_disable_internal,
++                    disable_jit_compile=forward_disable_jit,
+                 ):
+                     return original_forward(request)
+ 
+         model.forward = MethodType(runtime_forward, model)
++
++    vae = model.vae
++    if vae_only_runtime:
++        _wrap_vae_runtime_settings(
++            vae,
++            disable_internal_format=effective_disable_internal,
++            disable_jit_compile=effective_disable_jit,
++        )
++    if vae_fused_ops:
++        _install_vae_fused_ops(vae)
+     if not enabled:
+         return
+-    vae = model.vae
+     if getattr(vae, "_h3_npu_tile_graph_installed", False):
+         return
+     if encoder_precision != "fp32":
+diff --git a/vllm_omni/platforms/npu/platform.py b/vllm_omni/platforms/npu/platform.py
+index 63f11da12..9f5bebc67 100644
+--- a/vllm_omni/platforms/npu/platform.py
++++ b/vllm_omni/platforms/npu/platform.py
+@@ -307,6 +307,7 @@ class NPUOmniPlatform(OmniPlatform, NPUPlatform):
+         from vllm_omni.platforms.npu._310p import disable_internal_format, disable_jit_compile, is_310p
+         from vllm_omni.platforms.npu.models.minimax_h3 import (
+             apply_minimax_h3_qwen3vl_patch,
++            apply_minimax_h3_qwen3vl_qkv_patch,
+             apply_minimax_h3_qwen3vl_sdpa_patch,
+             apply_minimax_h3_qwen3vl_swiglu_patch,
+         )
+@@ -348,6 +349,7 @@ class NPUOmniPlatform(OmniPlatform, NPUPlatform):
+         apply_minimax_h3_qwen3vl_patch()
+         apply_minimax_h3_qwen3vl_sdpa_patch()
+         apply_minimax_h3_qwen3vl_swiglu_patch()
++        apply_minimax_h3_qwen3vl_qkv_patch()
+         set_mc2_tokens_capacity(vllm_config, od_config.max_num_seqs, 1)
+         set_mc2_mask(vllm_config, device)
+ 

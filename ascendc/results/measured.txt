@@ -1,0 +1,29 @@
+Ascend910_9362 single die, CANN 9.2.1, T=16528 H=5376 M=3 bf16, 40 vector cores.
+
+== toolchain ==
+BUILD_OK  libh3mod.so  rms_norm_indexed_launch
+VADD max_abs 0.0 bit_identical True
+
+== rms_norm_indexed_scale_shift, shipped build (-DH3_SCALAR_MEAN) ==
+T=1     max_abs=0.125 differing=1071
+T=41    max_abs=0.125 differing=43012
+T=16431 max_abs=0.25  differing=17203029  ms_mine=0.4745  ms_upstream=1.1280
+T=16528 max_abs=0.25  differing=17304639  ms_mine=0.4774  ms_upstream=1.1368
+
+== accuracy against float64, T=16528 ==
+rel_rms_triton 0.0021352541
+rel_rms_mine   0.0016568027
+differing 17191328 (19.35%)  triton_closer 366  mine_closer 16645632  tie 545330
+
+== upstream tiling modes against float64 (one process per mode) ==
+unset {"rms_norm_indexed_scale_shift": {"max_abs": 0.120079927, "rel_rms": 0.0016530445},
+       "indexed_gate_rms_norm_scale_shift": {"max_abs": 0.123906329, "rel_rms": 0.001654781034}}
+2     identical to unset
+4     identical to unset
+element level, default vs mode 4:
+  rms_norm_indexed_scale_shift       differing 899 (1.01e-05)  row_closer 364  tiled_closer 535
+  indexed_gate_rms_norm_scale_shift  differing 952 (1.07e-05)  row_closer 409  tiled_closer 543
+
+== bit parity across modes (parity.py) ==
+mode 1: all 12 combinations bit identical, max_abs 0.0
+mode 2, 4: the two normalising kernels differ, bf16 max 0.0625; indexed_gate identical

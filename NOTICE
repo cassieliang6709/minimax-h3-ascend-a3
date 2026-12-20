@@ -1,0 +1,20 @@
+MiniMax-H3-Image Ascend A3 Inference Optimization
+Copyright (c) 2026 Cassie Liang (cassieliang6709 / tututu366)
+
+This repository is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-Party Attribution:
+1. vLLM-Omni (https://github.com/vllm-project/vllm-omni), Apache License 2.0.
+   Files under `overlay/vllm_omni_overlay/` and `patches/vllm_omni_core.patch`
+   are derived from and patch vLLM-Omni's MiniMax-H3 diffusion implementation.
+2. Ascend MindIE-SD (https://gitcode.com/Ascend/MindIE-SD), Apache License 2.0.
+   Experimental attention integration under `patches/laser_attention_exp/`
+   interfaces with MindIE-SD's `ascend_laser_attention` operator.
+3. SGLang (https://github.com/sgl-project/sglang), Apache License 2.0.
+   Design analysis in `docs/` references SGLang PR #53105 for Ascend A3
+   MiniMax-H3-Image architectural comparison.
+
+Model Weights Notice:
+This repository contains no model weights. MiniMax-H3-Image model weights are
+governed separately by the MiniMax H3 Community License and must be obtained
+from official channels under their applicable license terms.

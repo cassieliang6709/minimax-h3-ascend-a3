@@ -1,0 +1,12 @@
+﻿日期,候选版本,父版本,变更,设备与镜像,负载,基准秒,候选秒,加速比,质量模型,质量均值,质量变化,错误数,结论,证据路径
+2026-12-12,N5,,,赛方A3,官方1次预热15张正式,,302.134439936,,官方CLIPScore,0.391811754,,0,平台49.644260分（唯一有效官方成绩）,docs/roofline_and_lessons.md
+2026-12-12,N5,,,赛用开发A3,公开题交替15并发5,,305.451274656,,,,,0,本地自测,docs/roofline_and_lessons.md
+2026-12-16,N5,,,CANNLab A3 宿主机直跑官方镜像,公开题交替15并发5,305.451274656,301.560297499,1.013,,,,0,硬门槛通过 冷启动361.7秒 15/15逐位一致 页缓存命中故偏快,docs/roofline_and_lessons.md
+2026-12-16,n5-probe(旧探测),N5,start.sh 加 H3_PROBE 日志段 源码零改动,CANNLab A3 宿主机直跑官方镜像,公开题交替15并发5,301.560297499,300.292219250,1.004,,,,0,门槛通过 冷启动194.2秒(页缓存热) 15/15逐位一致,docs/roofline_and_lessons.md
+2026-12-16,N5,,,Model Agent A3 容器（无 vLLM-Omni 基础镜像）,公开题交替15并发5,/,/,/,/,/,/,/,门槛未通过：镜像缺少 vllm-omni 基础包（仅可编辑目录），未启动,docs/roofline_and_lessons.md
+2026-12-16,n5-probe(最终),N5,start.sh +34/-1 仅加 H3_PROBE 日志段 源码零改动,CANNLab A3 宿主机直跑官方镜像,公开题交替15并发5,303.359889771,301.560297499,1.006,,,,0,门槛通过 冷启动200.9秒 15/15逐位一致 延迟均值87.674秒(官方87.268),docs/roofline_and_lessons.md
+2026-12-16,ov-fix4,overlay N14.2,PRECOMPUTE_FREE=0+H3_ADALN_OFFLOAD=1 + pipeline self._dit_world,CANNLab A3 宿主机直跑官方镜像,公开两题×2 + 15并发5,41.848,44.356,0.943,,,,7,两题通过（热跑 16.3–16.7 秒/张）；15并发5 阶段 7 个 HTTP 500：request-batch forward 返回单个 DiffusionOutput,docs/roofline_and_lessons.md
+2026-12-16,n5-probe AIPerf,N5,同 n5-probe,CANNLab A3 宿主机直跑官方镜像,上游 AIPerf 0.14.0 两题并发1（暖机后第二轮）,41.262,39.841,1.036,,,,0,两题返回图 SHA-256 与 N5 原图相同,docs/roofline_and_lessons.md
+2026-12-16,laser 算子微基准,N5 的 FIA bf16,MindIE-SD ascend_laser_attention 替换 npu_fused_infer_attention_score,Model Agent Ascend910_9362 单 die,单层注意力 (1·28·16512·128) B=1/3/5,29.79,21.5,1.386,fp32 分块 SDPA 参考,,平均误差 2.29e-5→1.75e-5（低24%）相对RMS 2.31e-3→1.86e-3（低19%）最大误差 2.80e-4→4.13e-4,0,laser 更快且均方口径更准；因内部 V 转 FP16 合规风险及 330 MiB 显存余量 OOM 暂未上线,benchmarks/laser_vs_fia.py
+2026-12-16,GEMM 形状更正,,fc1 是 gate+up 两份 14336 不是 7168,Model Agent Ascend910_9362 单 die,每层四个矩阵乘 M=16512,,26.88,,,,,0,236.7 TFLOPS 已达 bf16 峰值 235–238；与此前独立实测 27.119 ms 吻合,benchmarks/gemm_shapes.py
+2026-12-16,Ascend C 调制核,上游 Triton 默认,手写 Ascend C 核 UB 常驻 M×H 调制表 + Sqrt/Div,Model Agent Ascend910_9362 单 die,rms_norm_indexed_scale_shift T=16528 H=5376 M=3 bf16,1.1368,0.4774,2.381,fp64 参考,,相对RMS 0.002135→0.001657（更准，达到 bf16 舍入下限）,0,比上游默认快 2.38×，覆盖 T=1/41/16431/16528 全过,ascendc/results/measured.txt
