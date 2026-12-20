@@ -1,0 +1,15 @@
+{
+  "run_type": "two_public_samples_self_test",
+  "aiperf_version": "0.14.0",
+  "client_python": "image Python 3.12.16 (host Python 3.12.3 segfaults in asyncio)",
+  "warmup": "one identical AIPerf pass (2 requests) ran first; see warmup_console.txt",
+  "images": {
+    "zh4k-001": {
+      "sha256": "dc9943d1089906a7250db1906a83b84149185f9fba4ebd27f3cc8cbf7b49075f"
+    },
+    "zh4k-002": {
+      "sha256": "f8823338571e8a2344e709f717f0f716440f1a7d8e486a34b43d16b5d5d1b48d"
+    }
+  },
+  "images_source": "sha256 of base64-decoded b64_json in profile_export_raw.jsonl (134 MB, kept on the test host)"
+}

@@ -1,0 +1,7 @@
+{
+  "simulated_requests": 15,
+  "concurrency": 5,
+  "pair_repeated": true,
+  "wall_s": 303.359889771,
+  "exact_rgb_count": 15
+}

@@ -618,7 +618,10 @@ else
   CMD+=(--cache-config '{"minimax_h3_adaln_cache":true}')
 fi
 
-H3_MAX_NUM_SEQS="${H3_MAX_NUM_SEQS:-3}"
+# Default to H3_MAX_NUM_SEQS=1 for safe concurrency-5 serving (B>=2 request-batching
+# currently hits an HTTP 500 bug where batched forward returns a single DiffusionOutput;
+# opt in explicitly via H3_MAX_NUM_SEQS=3 for experimental batched benchmarks).
+H3_MAX_NUM_SEQS="${H3_MAX_NUM_SEQS:-1}"
 H3_BATCH_WAIT_MS="${H3_BATCH_WAIT_MS:-250}"
 if [[ "${H3_MAX_NUM_SEQS}" -gt 1 ]]; then
   CMD+=(--max-num-seqs "${H3_MAX_NUM_SEQS}" --request-batch-max-wait-ms "${H3_BATCH_WAIT_MS}")

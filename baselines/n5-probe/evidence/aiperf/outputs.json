@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.1",
+  "data": [
+    {
+      "session_num": 0,
+      "conversation_id": "zh4k-001",
+      "turn_index": 0,
+      "x_request_id": "9b915a50-6781-4852-8518-a0302cf84709",
+      "benchmark_phase": "profiling",
+      "request_start_ns": 1797386972801109537,
+      "request_end_ns": 1797386992928228087,
+      "metrics": {
+        "input_sequence_length": 148,
+        "request_latency": 20127.11855
+      },
+      "response_text": null
+    },
+    {
+      "session_num": 1,
+      "conversation_id": "zh4k-002",
+      "turn_index": 0,
+      "x_request_id": "499f4978-26bb-486e-92a9-3c4ca481d862",
+      "benchmark_phase": "profiling",
+      "request_start_ns": 1797386992971642163,
+      "request_end_ns": 1797387012642460004,
+      "metrics": {
+        "input_sequence_length": 145,
+        "request_latency": 19670.817841
+      },
+      "response_text": null
+    }
+  ],
+  "warmup": []
+}

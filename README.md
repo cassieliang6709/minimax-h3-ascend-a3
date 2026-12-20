@@ -19,6 +19,7 @@
 
 ```text
 minimax-h3-ascend-a3/
+├── baselines/n5-probe/           # 唯一通过 15 请求并发 5 零错误验收的稳定基线（含 SHA256SUMS、candidate-source.zip 与真机证据）
 ├── ascendc/                      # 昇腾 A3 手写 Ascend C 算子（核心独立自研部分）
 │   ├── DESIGN.md                 # 算子 Roofline 动机、UB 预算、工具链硬边界与实测结论
 │   ├── src/h3_mod.cpp            # rms_norm_indexed_scale_shift（UB 常驻调制表 + 精确 Sqrt/Div）
@@ -84,10 +85,19 @@ python3 benchmarks/gemm_shapes.py
 bash benchmarks/01_nfs_read.sh /home/model_weights/MiniMax-H3-Image
 ```
 
-### 启动 vLLM-Omni Overlay 服务
+### 启动稳定基线（推荐：已通过 15 并发 5 零错误验收）
+```bash
+cd baselines/n5-probe
+sha256sum -c SHA256SUMS
+bash start.sh --model-dir /home/model_weights/MiniMax-H3-Image
+```
+
+### 启动 vLLM-Omni Overlay 服务（默认 `H3_MAX_NUM_SEQS=1` 安全模式）
 ```bash
 cd overlay
 bash start.sh --model-dir /home/model_weights/MiniMax-H3-Image
+# 实验性合批模式（注意：当前并发 5 存在返回单个 DiffusionOutput 的已知 bug）：
+# H3_MAX_NUM_SEQS=3 bash start.sh --model-dir /home/model_weights/MiniMax-H3-Image
 ```
 
 ## 许可证与归属

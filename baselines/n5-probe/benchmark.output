@@ -1,0 +1,585 @@
+{
+  "schema_version": "1.7",
+  "aiperf_version": "0.14.0",
+  "benchmark_id": "974e70571d68",
+  "request_throughput": {
+    "unit": "requests/sec",
+    "avg": 0.050152761159095796
+  },
+  "request_latency": {
+    "unit": "ms",
+    "avg": 19898.968195499998,
+    "p1": 19675.38084809,
+    "p5": 19693.63287645,
+    "p10": 19716.4479119,
+    "p25": 19784.89301825,
+    "p50": 19898.968195499998,
+    "p75": 20013.04337275,
+    "p90": 20081.488479099997,
+    "p95": 20104.30351455,
+    "p99": 20122.55554291,
+    "min": 19670.817841,
+    "max": 20127.11855,
+    "std": 228.1503545,
+    "count": 2,
+    "sum": 39797.936390999996
+  },
+  "request_count": {
+    "unit": "requests",
+    "avg": 2.0
+  },
+  "input_sequence_length": {
+    "unit": "tokens",
+    "avg": 146.5,
+    "p1": 145.03,
+    "p5": 145.15,
+    "p10": 145.3,
+    "p25": 145.75,
+    "p50": 146.5,
+    "p75": 147.25,
+    "p90": 147.7,
+    "p95": 147.85,
+    "p99": 147.97,
+    "min": 145.0,
+    "max": 148.0,
+    "std": 1.5,
+    "count": 2,
+    "sum": 293.0
+  },
+  "benchmark_duration": {
+    "unit": "sec",
+    "avg": 39.8413504
+  },
+  "total_isl": {
+    "unit": "tokens",
+    "avg": 293.0
+  },
+  "input_config": {
+    "models": {
+      "items": [
+        {
+          "name": "MiniMaxAI/MiniMax-H3-Image"
+        }
+      ]
+    },
+    "endpoint": {
+      "urls": [
+        "http://127.0.0.1:18089"
+      ],
+      "type": "image_generation",
+      "timeout": 1200.0
+    },
+    "datasets": [
+      {
+        "name": "main",
+        "type": "file",
+        "path": "/mnt/workspace/runs/public-inputs.jsonl",
+        "format": "single_turn",
+        "sampling": "sequential",
+        "entries": 2
+      }
+    ],
+    "phases": [
+      {
+        "name": "profiling",
+        "kind": "profiling",
+        "type": "concurrency",
+        "requests": 2,
+        "concurrency": 1
+      }
+    ],
+    "artifacts": {
+      "dir": "/mnt/workspace/runs/probe-aiperf/measured",
+      "records": [
+        "jsonl"
+      ],
+      "raw": true,
+      "auto_plot": false,
+      "plot_required": false
+    },
+    "tokenizer": {
+      "name": "builtin"
+    },
+    "gpu_telemetry": {
+      "enabled": false
+    },
+    "server_metrics": {
+      "enabled": false
+    },
+    "network_latency": {
+      "enabled": false
+    },
+    "otel": {},
+    "mlflow": {},
+    "wandb": {},
+    "runtime": {
+      "ui": "none",
+      "workers": 1
+    }
+  },
+  "run_info": {
+    "benchmark_id": "974e70571d68",
+    "trial": 0,
+    "cli_command": "aiperf profile --url 'http://127.0.0.1:18089' --model 'MiniMaxAI/MiniMax-H3-Image' --tokenizer 'builtin' --endpoint-type 'image_generation' --custom-dataset-type 'single_turn' --input-file '/mnt/workspace/runs/public-inputs.jsonl' --dataset-sampling-strategy 'sequential' --request-count 2 --concurrency 1 --workers-max 1 --request-timeout-seconds 1200 --export-level 'raw' --artifact-dir '/mnt/workspace/runs/probe-aiperf/measured' --ui None --no-server-metrics --no-gpu-telemetry"
+  },
+  "was_cancelled": false,
+  "runtime_submission_invalid_reasons": [],
+  "is_complete": true,
+  "error_summary": [],
+  "start_time": "2026-12-16T10:09:32.798988",
+  "end_time": "2026-12-16T10:10:12.677152",
+  "http_req_chunks_received": {
+    "unit": "count",
+    "avg": 1.0,
+    "p1": 1.0,
+    "p5": 1.0,
+    "p10": 1.0,
+    "p25": 1.0,
+    "p50": 1.0,
+    "p75": 1.0,
+    "p90": 1.0,
+    "p95": 1.0,
+    "p99": 1.0,
+    "min": 1.0,
+    "max": 1.0,
+    "std": 0.0,
+    "count": 2,
+    "sum": 2.0
+  },
+  "http_req_sending": {
+    "unit": "ms",
+    "avg": 1.2325555,
+    "p1": 0.26569485,
+    "p5": 0.34462224999999996,
+    "p10": 0.4432815,
+    "p25": 0.7392592499999999,
+    "p50": 1.2325555,
+    "p75": 1.72585175,
+    "p90": 2.0218295,
+    "p95": 2.12048875,
+    "p99": 2.19941615,
+    "min": 0.245963,
+    "max": 2.219148,
+    "std": 0.9865925,
+    "count": 2,
+    "sum": 2.465111
+  },
+  "http_req_dns_lookup": {
+    "unit": "ms",
+    "avg": 0.0,
+    "p1": 0.0,
+    "p5": 0.0,
+    "p10": 0.0,
+    "p25": 0.0,
+    "p50": 0.0,
+    "p75": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0,
+    "count": 2,
+    "sum": 0.0
+  },
+  "http_req_connecting": {
+    "unit": "ms",
+    "avg": 0.901466,
+    "p1": 0.018029319999999998,
+    "p5": 0.09014660000000001,
+    "p10": 0.18029320000000001,
+    "p25": 0.450733,
+    "p50": 0.901466,
+    "p75": 1.352199,
+    "p90": 1.6226388,
+    "p95": 1.7127853999999998,
+    "p99": 1.7849026799999999,
+    "min": 0.0,
+    "max": 1.802932,
+    "std": 0.901466,
+    "count": 2,
+    "sum": 1.802932
+  },
+  "http_req_blocked": {
+    "unit": "ms",
+    "avg": 0.0,
+    "p1": 0.0,
+    "p5": 0.0,
+    "p10": 0.0,
+    "p25": 0.0,
+    "p50": 0.0,
+    "p75": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0,
+    "count": 2,
+    "sum": 0.0
+  },
+  "http_req_waiting": {
+    "unit": "ms",
+    "avg": 19891.9118565,
+    "p1": 19669.49163519,
+    "p5": 19687.64838795,
+    "p10": 19710.344328900002,
+    "p25": 19778.43215175,
+    "p50": 19891.9118565,
+    "p75": 20005.39156125,
+    "p90": 20073.4793841,
+    "p95": 20096.175325049997,
+    "p99": 20114.33207781,
+    "min": 19664.952447,
+    "max": 20118.871266,
+    "std": 226.9594095,
+    "count": 2,
+    "sum": 39783.823713
+  },
+  "http_req_receiving": {
+    "unit": "ms",
+    "avg": 0.0,
+    "p1": 0.0,
+    "p5": 0.0,
+    "p10": 0.0,
+    "p25": 0.0,
+    "p50": 0.0,
+    "p75": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0,
+    "count": 2,
+    "sum": 0.0
+  },
+  "http_req_connection_reused": {
+    "unit": "ratio",
+    "avg": 0.5,
+    "p1": 0.01,
+    "p5": 0.05,
+    "p10": 0.1,
+    "p25": 0.25,
+    "p50": 0.5,
+    "p75": 0.75,
+    "p90": 0.9,
+    "p95": 0.95,
+    "p99": 0.99,
+    "min": 0.0,
+    "max": 1.0,
+    "std": 0.5,
+    "count": 2,
+    "sum": 1.0
+  },
+  "http_req_data_received": {
+    "unit": "KB",
+    "avg": 65546.7763671875,
+    "p1": 65546.7763671875,
+    "p5": 65546.7763671875,
+    "p10": 65546.7763671875,
+    "p25": 65546.7763671875,
+    "p50": 65546.7763671875,
+    "p75": 65546.7763671875,
+    "p90": 65546.7763671875,
+    "p95": 65546.7763671875,
+    "p99": 65546.7763671875,
+    "min": 65546.7763671875,
+    "max": 65546.7763671875,
+    "std": 0.0,
+    "count": 2,
+    "sum": 131093.552734375
+  },
+  "http_req_data_sent": {
+    "unit": "KB",
+    "avg": 0.60498046875,
+    "p1": 0.600673828125,
+    "p5": 0.601025390625,
+    "p10": 0.60146484375,
+    "p25": 0.602783203125,
+    "p50": 0.60498046875,
+    "p75": 0.607177734375,
+    "p90": 0.60849609375,
+    "p95": 0.608935546875,
+    "p99": 0.609287109375,
+    "min": 0.6005859375,
+    "max": 0.609375,
+    "std": 0.00439453125,
+    "count": 2,
+    "sum": 1.2099609375
+  },
+  "http_req_chunks_sent": {
+    "unit": "count",
+    "avg": 1.0,
+    "p1": 1.0,
+    "p5": 1.0,
+    "p10": 1.0,
+    "p25": 1.0,
+    "p50": 1.0,
+    "p75": 1.0,
+    "p90": 1.0,
+    "p95": 1.0,
+    "p99": 1.0,
+    "min": 1.0,
+    "max": 1.0,
+    "std": 0.0,
+    "count": 2,
+    "sum": 2.0
+  },
+  "http_req_duration": {
+    "unit": "ms",
+    "avg": 19898.825854,
+    "p1": 19675.29717968,
+    "p5": 19693.5444184,
+    "p10": 19716.3534668,
+    "p25": 19784.780612,
+    "p50": 19898.825854,
+    "p75": 20012.871096,
+    "p90": 20081.2982412,
+    "p95": 20104.107289599997,
+    "p99": 20122.35452832,
+    "min": 19670.73537,
+    "max": 20126.916338,
+    "std": 228.090484,
+    "count": 2,
+    "sum": 39797.651708
+  },
+  "http_req_connection_overhead": {
+    "unit": "ms",
+    "avg": 0.901466,
+    "p1": 0.018029319999999998,
+    "p5": 0.09014660000000001,
+    "p10": 0.18029320000000001,
+    "p25": 0.450733,
+    "p50": 0.901466,
+    "p75": 1.352199,
+    "p90": 1.6226388,
+    "p95": 1.7127853999999998,
+    "p99": 1.7849026799999999,
+    "min": 0.0,
+    "max": 1.802932,
+    "std": 0.901466,
+    "count": 2,
+    "sum": 1.802932
+  },
+  "http_req_total": {
+    "unit": "ms",
+    "avg": 19894.045878,
+    "p1": 19669.77535936,
+    "p5": 19688.0831568,
+    "p10": 19710.967903599998,
+    "p25": 19779.622144,
+    "p50": 19894.045878,
+    "p75": 20008.469612,
+    "p90": 20077.1238524,
+    "p95": 20100.0085992,
+    "p99": 20118.31639664,
+    "min": 19665.19841,
+    "max": 20122.893346,
+    "std": 228.847468,
+    "count": 2,
+    "sum": 39788.091756
+  },
+  "completed_request_count": {
+    "unit": "requests",
+    "avg": 2.0
+  },
+  "request_error_rate": {
+    "unit": "%",
+    "avg": 0.0
+  },
+  "input_token_throughput": {
+    "unit": "tokens/sec",
+    "avg": 7.347379509807535
+  },
+  "effective_concurrency": {
+    "unit": "requests",
+    "avg": 0.9979882018236989,
+    "p50": 1.0,
+    "p90": 1.0,
+    "p95": 1.0,
+    "p99": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "std": 0.0448079328288975
+  },
+  "effective_decode_throughput": {
+    "unit": "tokens/sec",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "effective_prefill_throughput": {
+    "unit": "tokens/sec",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "effective_decode_concurrency": {
+    "unit": "requests",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "effective_prefill_concurrency": {
+    "unit": "requests",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "effective_total_throughput": {
+    "unit": "tokens/sec",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "effective_decode_throughput_per_user": {
+    "unit": "tokens/sec/user",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "effective_prefill_throughput_per_user": {
+    "unit": "tokens/sec/user",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "tokens_in_flight": {
+    "unit": "tokens",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "active_decode_throughput": {
+    "unit": "tokens/sec",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "active_prefill_throughput": {
+    "unit": "tokens/sec",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "active_decode_throughput_per_user": {
+    "unit": "tokens/sec/user",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "active_prefill_throughput_per_user": {
+    "unit": "tokens/sec/user",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "active_total_throughput": {
+    "unit": "tokens/sec",
+    "avg": 0.0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p95": 0.0,
+    "p99": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "std": 0.0
+  },
+  "credit_to_start_latency": {
+    "unit": "ms",
+    "avg": 4.50368,
+    "p1": 1.01406464,
+    "p5": 1.2989312000000002,
+    "p10": 1.6550144000000002,
+    "p25": 2.7232640000000004,
+    "p50": 4.50368,
+    "p75": 6.284096,
+    "p90": 7.3523456000000005,
+    "p95": 7.7084288,
+    "p99": 7.99329536,
+    "min": 0.942848,
+    "max": 8.064512,
+    "std": 3.560832,
+    "count": 2,
+    "sum": 9.00736
+  },
+  "effective_latency": {
+    "unit": "ms",
+    "avg": 19903.471872000002,
+    "p1": 19683.37409536,
+    "p5": 19701.3412608,
+    "p10": 19723.8002176,
+    "p25": 19791.177088,
+    "p50": 19903.471872000002,
+    "p75": 20015.766656,
+    "p90": 20083.143526400003,
+    "p95": 20105.6024832,
+    "p99": 20123.56964864,
+    "min": 19678.882304,
+    "max": 20128.06144,
+    "std": 224.58956800000124,
+    "count": 2,
+    "sum": 39806.943744000004
+  }
+}

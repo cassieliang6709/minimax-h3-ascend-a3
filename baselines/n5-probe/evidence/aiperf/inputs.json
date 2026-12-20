@@ -1,0 +1,38 @@
+{
+  "data": [
+    {
+      "session_id": "zh4k-001",
+      "payloads": [
+        {
+          "prompt": "傍晚的江城老街刚停暴雨，从石阶上方斜向下取景。近处屋檐还滴着水，潮湿青石缝里夹着落叶，一辆旧单车靠在带水珠的砖墙边。半坡有一间开着暖灯的面铺，竹蒸笼冒汽，穿透明雨衣的人收起红伞。远端高架和江面被冷蓝色雾气隔开。水洼同时倒映橙窗和云隙，保留漆皮剥落、伞骨、砖缝与电线交错的细节。",
+          "model": "MiniMaxAI/MiniMax-H3-Image",
+          "response_format": "b64_json",
+          "n": 1,
+          "size": "4096x4096",
+          "num_inference_steps": 6,
+          "guidance_scale": 1,
+          "seed": 20269031,
+          "generator_device": "cpu",
+          "output_format": "png"
+        }
+      ]
+    },
+    {
+      "session_id": "zh4k-002",
+      "payloads": [
+        {
+          "prompt": "仿水下纪录片的广角画面，潜水员从画面右下侧用两束灯照亮陡峭的珊瑚礁。近处玫红海扇的网状骨骼、蓝紫色软珊瑚与白色沙粒清楚可辨，几条银鱼从断崖裂缝成群转向。中部一只海龟掠过橙色海绵，远处的礁壁随深度变成墨蓝。表现灯柱里的浮游颗粒、水面折射形成的光纹，以及不同深度的颜色衰减。",
+          "model": "MiniMaxAI/MiniMax-H3-Image",
+          "response_format": "b64_json",
+          "n": 1,
+          "size": "4096x4096",
+          "num_inference_steps": 6,
+          "guidance_scale": 1,
+          "seed": 20276950,
+          "generator_device": "cpu",
+          "output_format": "png"
+        }
+      ]
+    }
+  ]
+}
