@@ -1,0 +1,78 @@
+2026-12-16 10:09:31.421 - aiperf.cli_runner._single_run - INFO - Starting AIPerf System
+2026-12-16 10:09:31.740 - system_controller - INFO - GPU telemetry disabled via --no-gpu-telemetry
+2026-12-16 10:09:31.741 - system_controller - INFO - Server metrics disabled via --no-server-metrics
+2026-12-16 10:09:31.766 - OTelMetricsResultsProcessor_9cf770ab - INFO - Telemetry streaming is disabled (set --otel-url and/or --mlflow-tracking-uri to enable)
+2026-12-16 10:09:31.766 - RecordExportJSONLWriter_cb5656fd - INFO - Record metrics export enabled: /mnt/workspace/runs/probe-aiperf/measured/profile_export.jsonl
+2026-12-16 10:09:31.791 - _ServiceRegistry - INFO - Registered: Dataset_Manager ('dataset_manager') [0/0]
+2026-12-16 10:09:31.791 - system_controller - INFO - Registered Dataset Manager (id: 'dataset_manager')
+2026-12-16 10:09:31.796 - _ServiceRegistry - INFO - Registered: Worker_Manager ('worker_manager') [0/0]
+2026-12-16 10:09:31.796 - system_controller - INFO - Registered Worker Manager (id: 'worker_manager')
+2026-12-16 10:09:31.796 - system_controller - INFO - Registered Worker Manager (id: 'worker_manager')
+2026-12-16 10:09:31.822 - RawRecordWriterProcessor_5d26662b - INFO - RawRecordWriter initialized: /mnt/workspace/runs/probe-aiperf/measured/raw_records/raw_records_record_processor_f6c17ee2.jsonl - FULL request/response data will be exported (files may be large)
+2026-12-16 10:09:31.825 - OutputsJsonRecordProcessor_2f1403c2 - INFO - OutputsJsonRecordProcessor initialized: /mnt/workspace/runs/probe-aiperf/measured/output_fragments/output_fragments_record_processor_f6c17ee2.jsonl
+2026-12-16 10:09:31.826 - _ServiceRegistry - INFO - Registered: Records_Manager ('records_manager') [0/0]
+2026-12-16 10:09:31.826 - system_controller - INFO - Registered Records Manager (id: 'records_manager')
+2026-12-16 10:09:31.826 - system_controller - INFO - Registered Records Manager (id: 'records_manager')
+2026-12-16 10:09:31.830 - _ServiceRegistry - INFO - Registered: Record_Processor ('record_processor_f6c17ee2') [0/0]
+2026-12-16 10:09:31.830 - system_controller - INFO - Registered Record Processor (id: 'record_processor_f6c17ee2')
+2026-12-16 10:09:31.830 - system_controller - INFO - Registered Record Processor (id: 'record_processor_f6c17ee2')
+2026-12-16 10:09:31.851 - system_controller - INFO - Registered Dataset Manager (id: 'dataset_manager')
+2026-12-16 10:09:31.960 - _ServiceRegistry - INFO - Registered: Timing_Manager ('timing_manager') [0/0]
+2026-12-16 10:09:31.960 - system_controller - INFO - Registered Timing Manager (id: 'timing_manager')
+2026-12-16 10:09:31.960 - system_controller - INFO - Registered Timing Manager (id: 'timing_manager')
+2026-12-16 10:09:31.973 - _ServiceRegistry - INFO - Registered: Worker ('worker_bec3862b') [0/0]
+2026-12-16 10:09:31.973 - system_controller - INFO - Registered Worker (id: 'worker_bec3862b')
+2026-12-16 10:09:31.974 - system_controller - INFO - Registered Worker (id: 'worker_bec3862b')
+2026-12-16 10:09:32.242 - system_controller - INFO - System state: initializing -> configuring
+2026-12-16 10:09:32.242 - system_controller - INFO - AIPerf System is CONFIGURING
+2026-12-16 10:09:32.242 - system_controller - INFO - Configuring all services to start profiling
+2026-12-16 10:09:32.243 - InferenceResultParser_5c2f1360 - INFO - Configuring tokenizers for inference result parser (resolve_alias: True)
+2026-12-16 10:09:32.243 - timing_manager - INFO - Waiting for dataset to be configured before configuring timing
+2026-12-16 10:09:32.243 - dataset_manager - INFO - Configuring tokenizer(s) for dataset manager
+2026-12-16 10:09:32.486 - dataset_manager - INFO - Tokenizer(s) configured in 0.24 seconds
+2026-12-16 10:09:32.486 - dataset_manager - INFO - Configuring dataset for dataset_manager
+2026-12-16 10:09:32.486 - InferenceResultParser_5c2f1360 - INFO - Initialized tokenizers: {'MiniMaxAI/MiniMax-H3-Image': {'class': '_TiktokenAdapter', 'name_or_path': ''}} in 0.24 seconds
+2026-12-16 10:09:32.689 - CustomDatasetComposer - INFO - Using explicit dataset format: single_turn
+2026-12-16 10:09:32.701 - MemoryMapDatasetBackingStore_fb5b559e - INFO - Memory-mapped backing store initialized (streaming to /tmp/aiperf_mmap_974e70571d68/dataset.dat)
+2026-12-16 10:09:32.702 - MemoryMapDatasetBackingStore_fb5b559e - INFO - Data file finalized: 2 conversations, 0.00 MB
+2026-12-16 10:09:32.702 - MemoryMapDatasetBackingStore_fb5b559e - INFO - Index file created: /tmp/aiperf_mmap_974e70571d68/index.dat
+2026-12-16 10:09:32.702 - dataset_manager - INFO - Backing store finalized: client_type=DatasetClientStoreType.MEMORY_MAP format=MemoryMapFormat.CONVERSATION data_file_path=PosixPath('/tmp/aiperf_mmap_974e70571d68/dataset.dat') index_file_path=PosixPath('/tmp/aiperf_mmap_974e70571d68/index.dat') conversation_count=2 total_size_bytes=2933 compressed=False compressed_data_file_path=None compressed_index_file_path=None compressed_size_bytes=0
+2026-12-16 10:09:32.703 - dataset_manager - INFO - sampling strategy: sequential, unique conversations: 2, unique turn count: 2
+2026-12-16 10:09:32.703 - dataset_manager - INFO - Generating inputs.json file at /mnt/workspace/runs/probe-aiperf/measured/inputs.json
+2026-12-16 10:09:32.705 - dataset_manager - INFO - inputs.json file generated in 0.00 seconds
+2026-12-16 10:09:32.709 - PhaseOrchestrator_a673b721 - INFO - Initialized 1 phase(s): ['Profiling']
+2026-12-16 10:09:32.794 - dataset_manager - INFO - Dataset client initialized and freed 2 conversations from memory
+2026-12-16 10:09:32.795 - dataset_manager - INFO - Dataset configured in 0.31 seconds
+2026-12-16 10:09:32.795 - system_controller - INFO - All services configured in 0.55 seconds
+2026-12-16 10:09:32.795 - system_controller - INFO - System state: configuring -> ready
+2026-12-16 10:09:32.795 - system_controller - INFO - AIPerf System is CONFIGURED
+2026-12-16 10:09:32.797 - system_controller - INFO - All services started profiling successfully
+2026-12-16 10:09:32.797 - system_controller - INFO - System state: ready -> profiling
+2026-12-16 10:09:32.797 - system_controller - INFO - AIPerf System is PROFILING
+2026-12-16 10:09:32.797 - system_controller - INFO - Waiting for result domains: profile
+2026-12-16 10:09:32.798 - RateTiming - INFO - Creating interval generator: pattern=concurrency_burst, rate=None, smoothness=None
+2026-12-16 10:09:32.799 - PhaseRunner - NOTICE - Phase profiling (profiling) started | phase_index=0 | profiling_index=0 | target: 2 requests
+2026-12-16 10:09:32.799 - records_manager - INFO - Credit phase start: profiling
+2026-12-16 10:09:32.800 - RateTiming - INFO - Rate loop pacing via timerfd (kernel hrtimer)
+2026-12-16 10:09:52.963 - PhaseRunner - NOTICE - Phase profiling (profiling) sending complete | sent=2, completed=1, in_flight=1 | sessions: sent=2, completed=1
+2026-12-16 10:09:52.964 - records_manager - INFO - Sent 2 requests. Waiting for all to complete...
+2026-12-16 10:10:12.677 - PhaseRunner - NOTICE - Phase profiling (profiling) complete | completed=2, cancelled=0, errors=0 | sessions: completed=2, cancelled=0 | elapsed=39.88s
+2026-12-16 10:10:12.677 - PhaseOrchestrator_a673b721 - NOTICE - All credits completed
+2026-12-16 10:10:12.678 - system_controller - INFO - Received credits complete from 'timing_manager'
+2026-12-16 10:10:12.678 - records_manager - INFO - Received CREDIT_PHASE_COMPLETE message, Phase complete: PhaseRecordsStats(phase=CreditPhase.PROFILING, phase_index=0, profiling_index=0, phase_name='profiling', phase_kind='profiling', start_ns=1797386972798988445, sent_end_ns=1797386992963754589, requests_end_ns=1797387012677151756, baseline_start_ns=1797386972798974795, baseline_end_ns=1797387012677169886, total_expected_requests=2, expected_duration_sec=None, expected_num_sessions=None, expected_grace_period_sec=None, final_requests_sent=None, final_requests_completed=2, final_requests_cancelled=0, final_request_errors=0, final_sent_sessions=None, final_completed_sessions=None, final_cancelled_sessions=None, timeout_triggered=False, grace_period_timeout_triggered=False, was_cancelled=False, sessions_ended_on_truncation=0, turns_skipped_on_truncation=0, records_end_ns=None, success_records=1, error_records=0)
+2026-12-16 10:10:12.678 - system_controller - INFO - System state: profiling -> processing
+2026-12-16 10:10:12.678 - records_manager - NOTICE - All requests have completed, please wait for the results to be processed (currently 1 of 2 records processed)...
+2026-12-16 10:10:12.678 - records_manager - INFO - All credits complete, please wait for the results to be processed...
+2026-12-16 10:10:12.813 - records_manager - INFO - Processed 2 valid requests and 0 errors (2 total).
+2026-12-16 10:10:12.813 - records_manager - INFO - Received all records, processing now...
+2026-12-16 10:10:12.864 - records_manager - INFO - Processing records results...
+2026-12-16 10:10:12.867 - aiperf.metrics.column_store - WARNING - ColumnStore.numeric: unknown tag 'output_sequence_length' on a non-empty store (known numeric tags: ['credit_drop_latency', 'http_req_blocked', 'http_req_chunks_received', 'http_req_chunks_sent', 'http_req_connecting', 'http_req_connection_overhead', 'http_req_connection_reused', 'http_req_data_received', 'http_req_data_sent', 'http_req_dns_lookup', 'http_req_duration', 'http_req_receiving', 'http_req_sending', 'http_req_total', 'http_req_waiting', 'input_sequence_length', 'max_response_timestamp', 'min_request_timestamp', 'request_count', 'request_latency']). Returning NaN-fill — check for a typo or missing ingestion.
+2026-12-16 10:10:12.880 - records_manager - INFO - _finalize_and_process_results completed
+2026-12-16 10:10:12.880 - system_controller - INFO - System state: processing -> stopping
+2026-12-16 10:10:12.880 - system_controller - INFO - All results received, initiating shutdown
+2026-12-16 10:10:12.881 - system_controller - INFO - System state: stopping -> shutdown
+2026-12-16 10:10:13.483 - ExporterManager - INFO - Exporting all records
+2026-12-16 10:10:13.520 - RawRecordAggregator - INFO - Aggregating 1 raw record files from /mnt/workspace/runs/probe-aiperf/measured/raw_records to /mnt/workspace/runs/probe-aiperf/measured/profile_export_raw.jsonl
+2026-12-16 10:10:13.686 - OutputsJsonExporter - INFO - Exported 2 records (0 warmup) to /mnt/workspace/runs/probe-aiperf/measured/outputs.json
+2026-12-16 10:10:13.910 - RawRecordAggregator - INFO - Aggregated 2 raw records to /mnt/workspace/runs/probe-aiperf/measured/profile_export_raw.jsonl
+2026-12-16 10:10:13.911 - ExporterManager - INFO - Exporting console data

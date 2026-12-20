@@ -8,3 +8,5 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+
+!baselines/n5-probe/**/*.log
