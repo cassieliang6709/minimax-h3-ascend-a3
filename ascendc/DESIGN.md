@@ -129,6 +129,47 @@
 2. 在取值不同的元素上，更接近精确值的次数不少于被替换实现。
 3. 形状覆盖 T = 16528 / 16431 / 41 / 1。
 
-### 9.4 没做成的
+### 9.4 12/16 矢量流水同步故障与 12/20 根因修复（`h3_mod_v2.cpp`）
 
-把均值、加 eps、开方从标量流水挪到矢量流水，每行全流水冲刷从 4 次降到 1 次，实测 0.4997 → 0.4573 ms，但结果错（最大误差 36）。二分确认是这段改动本身，权重 fp32 缓存无辜。换 `PIPE_V` 屏障、`PIPE_ALL` 屏障、挪开手动事件号都没修好。收益 3%–9%，发布构建走已验证的标量路径（`build.sh` 默认 `-DH3_SCALAR_MEAN`）。
+12/16 初次尝试把均值、加 `eps`、开方从标量流水挪到矢量流水以去掉内循环的 4 次全流水冲刷（`PipeBarrier<PIPE_ALL>()`）时，耗时由 `0.4997 ms` 降到 `0.4573 ms`，但结果出现 `max_abs = 36` 的精度错误，当时回退到标量路径（`h3_mod.cpp` 默认 `-DH3_SCALAR_MEAN`）。
+
+12/20 定位出两处叠加根因，并在 `src/h3_mod_v2.cpp` 中修复：
+
+1. **8 通道未清零导致垃圾参与矢量链**：`ReduceSum` 只写 `red_[0]`，而后续 8 通道 `Muls` / `Adds` / `Sqrt` 会同时读取 `red_[1..7]`；若不预清零，未初始化通道的负值/NaN 会触发矢量异常或污染计算。修复：每次 `ReduceSum` 前显式执行 `Duplicate(red_, 0.0f, 8)`。
+2. **定向屏障替代全流水冲刷**：将内循环全部 4 次 `PipeBarrier<PIPE_ALL>()` 替换为 8 通道归约链之间的 3 次 `PipeBarrier<PIPE_V>()`，并在标量读 `red_.GetValue(0)` 前后仅保留一对 `HardEvent::V_S` / `HardEvent::S_V` 握手，让 `qx_` / `qy_` 的 depth-2 双缓冲跨行保持重叠。
+
+修复后在 `Ascend910_9362`（40 AIV，1650 MHz）上实测：`msprof op` 5 轮均值从 v1 的 `469.63 µs`（`469.06–470.28 µs`）降至 **`463.80 µs`**（`463.10–464.18 µs`，`aiv_vec_ratio = 94.7%`）；10 轮 AB/BA 双种子（`8395 / 11391`，`T=16528`）耗时 **`0.466–0.467 ms`**，快于 v1（`0.475 ms`，`1.02×`）、Triton M4（`0.475–0.476 ms`，`1.02×`）与 Triton M0（`1.134–1.136 ms`，`2.43×`），且在 `T=4096` 上达 **`0.121 ms`**（vs Triton M4 `0.220–0.230 ms`，`1.81–1.90×`）；FP64 规范误差保持 **`rel_rms = 0.001658`**（优于 Triton 的 `0.002138–0.002139`）。
+
+### 9.5 完整三核 Ascend C 调制全家桶（2026-12-20）
+
+三个调制算子已全部用 Ascend C 重写，源码位于 `src/h3_mod_v2.cpp`、`src/h3_gate_mod.cpp`、`src/h3_gate.cpp`，统一由 `src/build_all.sh` 编成独立 `.so`（遵守 9.1 节单编译单元 `g_tilingKey` 边界：`libh3mod.so`、`libh3mod_v2.so`、`libh3gatemod.so`、`libh3gate.so`）。
+
+新增两个核的 UB 与流水设计：
+
+- **`indexed_gate_rms_norm_scale_shift`（`src/h3_gate_mod.cpp`）**：仅缓存当前活跃索引 `curSel` 的一组 FP32 调制参数（`gate`、`1+scale`、`shift`，共 `63 KB`）与 BF16 `weight`（`10.5 KB`），仅在 `sel != curSel` 时重载（16K token 连续段内每核仅触发 1–2 次）；4 条队列（`qRes_`、`qBr_`、`qResOut_`、`qModOut_`）全部 depth-2 双缓冲（`84 KB`），并在第 `r` 行 Pass 2 之前显式预取第 `r+1` 行的 MTE2 搬运，重叠 MTE2 / Vector / MTE3。精确 UB 占用 **`186,944 B`（`182.6 KB < 192 KB`）**。
+- **`indexed_gate`（`src/h3_gate.cpp`）**：开核时将 `gate[0..M-1]` 一次性预转为 FP32 常驻 UB（`64.5 KB`），`x` / `other` / `out` 三条队列全部 depth-2 双缓冲（总 UB **`~176.1 KB < 192 KB`**）。
+
+单 Die `Ascend910_9362`（40 AIV，1650 MHz，`H=5376`，`M=3`，`h3_contiguous` 索引分布，10 轮 AB/BA × 双种子 `8395 / 11391` + `msprof op` 5 轮实测；原始证据见 `../evidence/ascendc_3kernel_e2e_ascend910_9362/`）：
+
+| 算子（源码） | `msprof op` 均值（`T=16528`） | 关键硬件指标 | AB/BA `T=16528`（Ascend C vs M0 / M4） | AB/BA `T=4096`（Ascend C vs M4） | FP64 规范精度 |
+| --- | --- | --- | --- | --- | --- |
+| `rms_norm_indexed_scale_shift`（`h3_mod_v2.cpp`） | **`463.80 µs`**（`463.10–464.18`） | `aiv_vec_ratio = 94.7%` | **`0.466–0.467 ms`** vs `1.134–1.136`（**2.43×**）/ `0.475–0.476`（**1.02×**） | **`0.121 ms`** vs `0.220–0.230`（**1.81–1.90×**） | `rel_rms = 0.001658`（Triton `0.002138–0.002139`） |
+| `indexed_gate_rms_norm_scale_shift`（`h3_gate_mod.cpp`） | **`748.83 µs`**（`748.72–749.04`） | `aiv_vec_ratio = 87.9%` | **`0.750–0.751 ms`** vs `1.719–1.721`（**2.29×**）/ `0.816–0.902`（**1.09–1.20×**） | **`0.191 ms`** vs `0.200–0.201`（**1.05×**） | `res_rms = 0.000000`，`mod_rms = 0.001658`（Triton `0.002140–0.002142`） |
+| `indexed_gate`（`h3_gate.cpp`） | **`419.12 µs`**（`418.44–420.32`） | `aiv_mte2_ratio = 99.4%`，有效 HBM 带宽 **`~1.27 TB/s`**（`533.1 MB`） | **`0.458–0.459 ms`** vs `0.807`（**1.76×**）/ `0.485–0.487`（**1.06×**） | **`0.095–0.096 ms`** vs `0.136–0.137`（**1.42–1.44×**） | 与 Triton M4 **逐位全等**（`rel_rms = 0.000000`，`max_abs = 0.0`） |
+
+覆盖形状 `T ∈ {1, 41, 4096, 16431, 16528, 16640}` 全部通过。
+
+### 9.6 端到端集成（`VLLM_OMNI_NPU_MODULATION_ASCENDC=1`）与双 Die TP2 4K 实测
+
+三核全家桶已接入 `../overlay/vllm_omni_overlay/diffusion/layers/indexed_modulation.py`，由环境变量 `VLLM_OMNI_NPU_MODULATION_ASCENDC=1` 开启（`.so` 目录由 `H3_ASCENDC_LIB_DIR` 指定，默认回退到 `ascendc/build`），不满足条件时自动回退 Triton。
+
+落地过程中的两项关键工程修复：
+
+1. **零拷贝带步长参数 ABI**：三个核的入口显式接收 `strideGate` / `strideSh` / `strideSc`，直接消费 AdaLN `chunk(6, dim=-1)` 切出的非连续视图（`stride = 32256`），避免在热路径上做 `.contiguous()` 拷贝。
+2. **`torch_npu` `TASK_QUEUE_ENABLE=1` 流序同步修复**：在开启异步任务队列的环境中，不能直接把 `torch.npu.current_stream().npu_stream` 传给 `ctypes` `<<<>>>` 启动，否则外部直调会绕过宿主任务队列、与前序 PyTorch 算子在流上乱序竞争。必须通过 `torch_npu._C._npu_getCurrentRawStream(idx)` 取裸 `aclrtStream`，先排空宿主任务队列再发射 Ascend C 核。
+
+双 Die TP2 4K 真权重端到端验收（`Ascend910_9362 × 2`，CANN 9.2.1，纯 BF16，4096×4096，6 步，`guidance_scale=1.0`，提示词 `zh4k-001`，seed `20269031`；原始记录见 `../evidence/ascendc_3kernel_e2e_ascend910_9362/e2e_ascendc_ab.json`）：
+
+- **命中率**：单图 900/900 次调制调用全部命中 Ascend C（`mod_v2=300`、`gate_mod=300`、`gate=300`，0 回退）。
+- **端到端耗时**：Ascend C 实测 **`21.67–21.68 s`**（warmup `21.6677 s`，timed `21.6830 s`），与 Triton M4 稳态耗时（`21.6767 s`；Triton M4 warmup 因首次 JIT 编译需 `40.6996 s`）持平。说明：三核相对 Triton M4 的微基准单次差值在端到端 900 次调用中仅占数十毫秒级，因此端到端速度与 M4 持平，同时消除调制侧 Triton JIT 编译开销并提升归一化精度。
+- **确定性与成图质量**：Ascend C 两次运行输出 RGB SHA-256 **逐位一致**（`8739ab8d1cf7`）；与 Triton M4 成图对比 `PSNR = 19.40 dB`、`SSIM = 0.800`、`struct_corr256 = 0.962`；ChineseCLIPScore 达到 **`0.4860`**（vs Triton M4 `0.4830`）。双图并排对比见 `../evidence/ascendc_3kernel_e2e_ascend910_9362/zh4k-001_triton_vs_ascendc.jpg`（`427.9 KB`）。

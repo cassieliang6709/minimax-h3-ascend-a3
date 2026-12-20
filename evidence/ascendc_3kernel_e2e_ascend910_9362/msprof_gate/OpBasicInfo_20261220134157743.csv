@@ -1,0 +1,2 @@
+Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
+indexed_gate_kernel,vector,419.140015,40,NA,0,4794,1650,1650,

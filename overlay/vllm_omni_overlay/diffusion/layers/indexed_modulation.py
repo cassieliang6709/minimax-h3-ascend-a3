@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
+from pathlib import Path
 
 import torch
 from torch.library import Library
@@ -688,6 +690,99 @@ def _h3_mod_aiv_cores() -> int:
     _H3_MOD_AIV_CORES = n
     return n
 
+
+_H3_ASCENDC_HIDDEN_SIZE = 5376
+_H3_ASCENDC_MAX_M = 3
+_H3_ASCENDC_DEFAULT_EVIDENCE_DIR = "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/ac_family"
+_H3_ASCENDC_LIBS_CACHE: dict[str, dict[str, object]] = {}
+_H3_ASCENDC_CDLLS: list[ctypes.CDLL] = []
+_H3_ASCENDC_CALL_COUNTS: dict[str, int] = {"mod_v2": 0, "gate_mod": 0, "gate": 0}
+
+
+def _h3_ascendc_stream() -> int:
+    """Return raw aclrtStream after draining torch_npu's host task queue (TASK_QUEUE_ENABLE=1)."""
+    import torch_npu
+    idx = torch.npu.current_device()
+    get_raw = getattr(torch_npu._C, "_npu_getCurrentRawStream", None)
+    if get_raw is not None:
+        return int(get_raw(idx))
+    return int(torch.npu.current_stream().npu_stream)
+
+
+def _h3_ascendc_lib_dir() -> str:
+    env_dir = os.environ.get("H3_ASCENDC_LIB_DIR")
+    if env_dir:
+        return env_dir
+    if os.path.isdir(_H3_ASCENDC_DEFAULT_EVIDENCE_DIR):
+        return _H3_ASCENDC_DEFAULT_EVIDENCE_DIR
+    here = Path(__file__).resolve()
+    if len(here.parents) > 4:
+        return str(here.parents[4] / "ascendc" / "build")
+    return str(here.parent / "ascendc" / "build")
+
+
+def _h3_ascendc_libs() -> dict[str, object]:
+    """Lazily load verified Ascend C modulation kernels from H3_ASCENDC_LIB_DIR."""
+    lib_dir = _h3_ascendc_lib_dir()
+    cached = _H3_ASCENDC_LIBS_CACHE.get(lib_dir)
+    if cached is not None:
+        return cached
+
+    specs = (
+        (
+            "mod_v2",
+            "libh3mod_v2.so",
+            "rms_norm_indexed_v2_launch",
+            [ctypes.c_uint32, ctypes.c_void_p]
+            + [ctypes.c_void_p] * 6
+            + [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.c_float]
+            + [ctypes.c_uint32, ctypes.c_uint32],
+        ),
+        (
+            "gate_mod",
+            "libh3gatemod.so",
+            "indexed_gate_rms_norm_launch",
+            [ctypes.c_uint32, ctypes.c_void_p]
+            + [ctypes.c_void_p] * 9
+            + [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.c_float]
+            + [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32],
+        ),
+        (
+            "gate",
+            "libh3gate.so",
+            "indexed_gate_launch",
+            [ctypes.c_uint32, ctypes.c_void_p]
+            + [ctypes.c_void_p] * 5
+            + [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32],
+        ),
+    )
+
+    loaded: dict[str, object] = {}
+    for key, so_name, sym_name, argtypes in specs:
+        so_path = os.path.join(lib_dir, so_name)
+        if not os.path.isfile(so_path):
+            logger.warning("Ascend C modulation kernel not found: %s (falling back to Triton)", so_path)
+            continue
+        try:
+            lib = ctypes.CDLL(so_path)
+            fn = getattr(lib, sym_name)
+            fn.argtypes = argtypes
+            fn.restype = None
+            _H3_ASCENDC_CDLLS.append(lib)
+            loaded[key] = fn
+        except (OSError, AttributeError) as exc:
+            logger.warning(
+                "Failed to load Ascend C modulation kernel %s (%s): %s (falling back to Triton)",
+                so_path,
+                sym_name,
+                exc,
+            )
+
+    if loaded:
+        logger.info("Loaded Ascend C modulation kernels %s from %s", sorted(loaded.keys()), lib_dir)
+    _H3_ASCENDC_LIBS_CACHE[lib_dir] = loaded
+    return loaded
+
 _NPU_TILED_VERIFIED_SOC_PREFIXES = ("ascend910_9382",)
 _NPU_TILED_SOC_VERIFIED: dict[int, bool] = {}
 
@@ -787,6 +882,40 @@ def _indexed_gate_impl(
             num_warps=4,
         )
         return output
+    if (
+        os.environ.get("VLLM_OMNI_NPU_MODULATION_ASCENDC") == "1"
+        and x.device.type == "npu"
+        and hidden_size == _H3_ASCENDC_HIDDEN_SIZE
+        and x.dtype == torch.bfloat16
+        and gate.dtype == torch.bfloat16
+        and other.dtype == torch.bfloat16
+        and indices.dtype == torch.int64
+        and x.is_contiguous()
+        and gate.stride(-1) == 1
+        and other.is_contiguous()
+        and indices.is_contiguous()
+        and output.is_contiguous()
+        and 0 < gate.shape[0] <= _H3_ASCENDC_MAX_M
+    ):
+        launch_fn = _h3_ascendc_libs().get("gate")
+        if launch_fn is not None:
+            n_aiv = _h3_mod_aiv_cores()
+            stream = _h3_ascendc_stream()
+            launch_fn(
+                n_aiv,
+                ctypes.c_void_p(stream),
+                ctypes.c_void_p(output.data_ptr()),
+                ctypes.c_void_p(x.data_ptr()),
+                ctypes.c_void_p(gate.data_ptr()),
+                ctypes.c_void_p(other.data_ptr()),
+                ctypes.c_void_p(indices.data_ptr()),
+                rows,
+                hidden_size,
+                gate.shape[0],
+                gate.stride(0),
+            )
+            _H3_ASCENDC_CALL_COUNTS["gate"] += 1
+            return output
     mod_mode = os.environ.get("VLLM_OMNI_NPU_MODULATION_TILED")
     if (
         hidden_size == 3 * _NPU_TILED_BLOCK
@@ -873,6 +1002,47 @@ def _rms_norm_indexed_scale_shift_impl(
     output = torch.empty_like(x)
     rows, hidden_size = x.shape
     if rows:
+        if (
+            os.environ.get("VLLM_OMNI_NPU_MODULATION_ASCENDC") == "1"
+            and x.device.type == "npu"
+            and hidden_size == _H3_ASCENDC_HIDDEN_SIZE
+            and x.dtype == torch.bfloat16
+            and weight.dtype == torch.bfloat16
+            and shift.dtype == torch.bfloat16
+            and scale.dtype == torch.bfloat16
+            and indices.dtype == torch.int64
+            and x.is_contiguous()
+            and weight.is_contiguous()
+            and shift.stride(-1) == 1
+            and scale.stride(-1) == 1
+            and indices.is_contiguous()
+            and output.is_contiguous()
+            and 0 < shift.shape[0] <= _H3_ASCENDC_MAX_M
+            and scale.shape[0] == shift.shape[0]
+        ):
+            launch_fn = _h3_ascendc_libs().get("mod_v2")
+            if launch_fn is not None:
+                n_aiv = _h3_mod_aiv_cores()
+                stream = _h3_ascendc_stream()
+                launch_fn(
+                    n_aiv,
+                    ctypes.c_void_p(stream),
+                    ctypes.c_void_p(output.data_ptr()),
+                    ctypes.c_void_p(x.data_ptr()),
+                    ctypes.c_void_p(weight.data_ptr()),
+                    ctypes.c_void_p(shift.data_ptr()),
+                    ctypes.c_void_p(scale.data_ptr()),
+                    ctypes.c_void_p(indices.data_ptr()),
+                    rows,
+                    hidden_size,
+                    shift.shape[0],
+                    ctypes.c_float(eps),
+                    ctypes.c_float(1.0 / hidden_size),
+                    shift.stride(0),
+                    scale.stride(0),
+                )
+                _H3_ASCENDC_CALL_COUNTS["mod_v2"] += 1
+                return output
         mod_mode = os.environ.get("VLLM_OMNI_NPU_MODULATION_TILED")
         if (
             hidden_size == 3 * _NPU_TILED_BLOCK
@@ -988,6 +1158,57 @@ def _indexed_gate_rms_norm_scale_shift_impl(
         indices.stride(0),
     )
     if rows:
+        if (
+            os.environ.get("VLLM_OMNI_NPU_MODULATION_ASCENDC") == "1"
+            and residual.device.type == "npu"
+            and hidden_size == _H3_ASCENDC_HIDDEN_SIZE
+            and residual.dtype == torch.bfloat16
+            and gate.dtype == torch.bfloat16
+            and branch.dtype == torch.bfloat16
+            and weight.dtype == torch.bfloat16
+            and shift.dtype == torch.bfloat16
+            and scale.dtype == torch.bfloat16
+            and indices.dtype == torch.int64
+            and residual.is_contiguous()
+            and gate.stride(-1) == 1
+            and branch.is_contiguous()
+            and weight.is_contiguous()
+            and shift.stride(-1) == 1
+            and scale.stride(-1) == 1
+            and indices.is_contiguous()
+            and residual_out.is_contiguous()
+            and modulated_out.is_contiguous()
+            and gate.shape[0] > 0
+            and shift.shape[0] == gate.shape[0]
+            and scale.shape[0] == gate.shape[0]
+        ):
+            launch_fn = _h3_ascendc_libs().get("gate_mod")
+            if launch_fn is not None:
+                n_aiv = _h3_mod_aiv_cores()
+                stream = _h3_ascendc_stream()
+                launch_fn(
+                    n_aiv,
+                    ctypes.c_void_p(stream),
+                    ctypes.c_void_p(residual_out.data_ptr()),
+                    ctypes.c_void_p(modulated_out.data_ptr()),
+                    ctypes.c_void_p(residual.data_ptr()),
+                    ctypes.c_void_p(gate.data_ptr()),
+                    ctypes.c_void_p(branch.data_ptr()),
+                    ctypes.c_void_p(weight.data_ptr()),
+                    ctypes.c_void_p(shift.data_ptr()),
+                    ctypes.c_void_p(scale.data_ptr()),
+                    ctypes.c_void_p(indices.data_ptr()),
+                    rows,
+                    hidden_size,
+                    gate.shape[0],
+                    ctypes.c_float(eps),
+                    ctypes.c_float(1.0 / hidden_size),
+                    gate.stride(0),
+                    shift.stride(0),
+                    scale.stride(0),
+                )
+                _H3_ASCENDC_CALL_COUNTS["gate_mod"] += 1
+                return residual_out, modulated_out
         if (
             hidden_size == 3 * _NPU_TILED_BLOCK
             and residual.device.type == "npu"

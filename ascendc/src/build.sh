@@ -11,8 +11,11 @@ fi
 T=${ASCEND_TOOLKIT_HOME:-/usr/local/Ascend/ascend-toolkit/latest}
 BISHENG=${BISHENG:-$(command -v bisheng || echo "$T/../../cann-9.2.1/bin/bisheng")}
 [ -x "$BISHENG" ] || { echo "BUILD_FAIL no bisheng at $BISHENG"; exit 1; }
-SRC=${1:-/opt/atomgit/ac/h3_mod.cpp}
-OUT=${2:-/opt/atomgit/ac/libh3mod.so}
+SRC_RAW=${1:-/opt/atomgit/ac/h3_mod.cpp}
+OUT_RAW=${2:-/opt/atomgit/ac/libh3mod.so}
+SRC=$(realpath "$SRC_RAW")
+mkdir -p "$(dirname "$OUT_RAW")"
+OUT="$(realpath "$(dirname "$OUT_RAW")")/$(basename "$OUT_RAW")"
 cd "$(dirname "$SRC")"
 DEFS=${H3_DEFS:--DH3_SCALAR_MEAN}
 "$BISHENG" -xcce -O2 -std=c++17 --cce-aicore-arch=dav-c220-vec -fPIC -shared $DEFS \

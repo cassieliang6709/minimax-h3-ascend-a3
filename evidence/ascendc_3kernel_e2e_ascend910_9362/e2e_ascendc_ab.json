@@ -1,0 +1,68 @@
+{
+  "device": "Ascend910_9362 x2 (CANN 9.2.1, pure BF16, 4096x4096, 6 steps, guidance_scale=1.0)",
+  "prompt_id": "zh4k-001",
+  "seed": 20269031,
+  "runs_completed": [
+    {
+      "phase": "warmup",
+      "arm": "triton_m4",
+      "infer_s": 40.6996,
+      "ascendc_calls": {
+        "mod_v2": 0,
+        "gate_mod": 0,
+        "gate": 0
+      },
+      "rgb_sha256_prefix": "a8b45f4f8ca7"
+    },
+    {
+      "phase": "warmup",
+      "arm": "ascendc",
+      "infer_s": 21.6677,
+      "ascendc_calls": {
+        "mod_v2": 300,
+        "gate_mod": 300,
+        "gate": 300
+      },
+      "rgb_sha256_prefix": "8739ab8d1cf7"
+    },
+    {
+      "phase": "timed",
+      "arm": "triton_m4",
+      "infer_s": 21.6767,
+      "ascendc_calls": {
+        "mod_v2": 0,
+        "gate_mod": 0,
+        "gate": 0
+      },
+      "rgb_sha256_prefix": "edb214f84c20"
+    },
+    {
+      "phase": "timed",
+      "arm": "ascendc",
+      "infer_s": 21.683,
+      "ascendc_calls": {
+        "mod_v2": 300,
+        "gate_mod": 300,
+        "gate": 300
+      },
+      "rgb_sha256_prefix": "8739ab8d1cf7"
+    }
+  ],
+  "ascendc_run_to_run_deterministic": true,
+  "triton_m4_png_bytes": 50339760,
+  "ascendc_png_bytes": 50339760,
+  "triton_m4_png_sha256": "ba9ef1aa4bbba9448dd389a7afc869353ec3a6dbe0970a7ccfa0e5581a3b61d7",
+  "ascendc_png_sha256": "7d2b6dea3d7860d390875a7b44da7f4abe8ec5ff27885586aad0e69b622c69b3",
+  "parity_triton_m4_vs_ascendc": {
+    "psnr_db": 19.4001,
+    "ssim_luma": 0.799769,
+    "struct_corr256": 0.962037,
+    "mean_abs_px_diff": 13.8365,
+    "max_abs_px_diff": 255
+  },
+  "chinese_clip_score": {
+    "triton_m4": 0.483009,
+    "ascendc": 0.486026
+  },
+  "compare_jpg_bytes": 427857
+}

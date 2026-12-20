@@ -1,0 +1,2 @@
+Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
+rms_norm_indexed_v2,vector,463.100006,40,NA,0,4390,1650,1650,
