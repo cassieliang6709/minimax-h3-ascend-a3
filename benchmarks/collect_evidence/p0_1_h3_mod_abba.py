@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""P0-1: Strict AB/BA benchmark + FP64 accuracy verification for Ascend C h3_mod.cpp.
+"""P0-1: Strict AB/BA benchmark + dual-reference FP64 accuracy verification for Ascend C h3_mod.cpp.
 
 Compares:
-  - triton_mode0: upstream Triton default (VLLM_OMNI_NPU_MODULATION_TILED=0)
-  - triton_mode4: upstream Triton tiled mode 4 (VLLM_OMNI_NPU_MODULATION_TILED=4)
+  - triton_mode0: upstream Triton default whole-row kernel (VLLM_OMNI_NPU_MODULATION_TILED=0)
+  - triton_mode4: overlay Triton 40-core UB-cached kernel (VLLM_OMNI_NPU_MODULATION_TILED=4)
   - ascendc:      hand-written Ascend C kernel (ascendc/src/h3_mod.cpp -> libh3mod.so)
 
-Supports both full AB/BA collection and single-shape msprof target mode (--msprof-target).
+Records both:
+  1) Device-side NPU event timing (torch.npu.Event, pre-allocated output for ascendc, pure kernel time)
+  2) Host wall-clock timing (time.perf_counter with synchronize, matching full Python call overhead)
+And both FP64 accuracy references:
+  1) fp64_spec:       PyTorch/vLLM-Omni spec with mandated intermediate bf16 round (indexed_modulation.py:871)
+  2) fp64_continuous: Continuous FP64 reference without intermediate bf16 round
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import glob
+import importlib.util
 import json
 import os
 import platform
@@ -34,7 +40,18 @@ NUM_MOD_ROWS = 3
 EPS = 1e-6
 
 
-def detect_environment(lib_path: str) -> dict:
+def load_indexed_modulation(overlay_file: str):
+    if overlay_file and Path(overlay_file).is_file():
+        spec = importlib.util.spec_from_file_location("h3_overlay_indexed_modulation", overlay_file)
+        mod = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(mod)
+        return mod, str(Path(overlay_file).resolve())
+    from vllm_omni.diffusion.layers import indexed_modulation as mod
+    return mod, str(Path(mod.__file__).resolve())
+
+
+def detect_environment(lib_path: str, im_file: str) -> dict:
     dev_idx = torch.npu.current_device()
     props = torch.npu.get_device_properties(dev_idx)
     prop_dict = {}
@@ -82,6 +99,7 @@ def detect_environment(lib_path: str) -> dict:
         "device_properties": prop_dict,
         "ascend_toolkit_home": toolkit_home,
         "cann_version_files": cann_versions,
+        "indexed_modulation_source": im_file,
         "lib_path": lib_path,
         "nm_D_exported": nm_symbols,
         "npu_smi_info": npu_smi,
@@ -130,15 +148,17 @@ def run_ascendc(lib, cores: int, x, w, sh, sc, idx, out=None):
     return y
 
 
-def fp64_reference(x, w, sh, sc, idx) -> torch.Tensor:
+def fp64_references(x, w, sh, sc, idx) -> tuple[torch.Tensor, torch.Tensor]:
     xf = x.double().cpu()
     wf = w.double().cpu()
     shf = sh.double().cpu()
     scf = sc.double().cpu()
     idxf = idx.cpu()
     norm = xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + EPS)
-    norm = wf * norm
-    return norm * (1.0 + scf[idxf]) + shf[idxf]
+    norm_w = wf * norm
+    ref_cont = norm_w * (1.0 + scf[idxf]) + shf[idxf]
+    ref_spec = norm_w.to(torch.bfloat16).double() * (1.0 + scf[idxf]) + shf[idxf]
+    return ref_spec, ref_cont
 
 
 def accuracy_against_fp64(got_bf16: torch.Tensor, ref_fp64: torch.Tensor) -> dict:
@@ -172,13 +192,20 @@ def head_to_head_closer(mine_bf16: torch.Tensor, other_bf16: torch.Tensor, ref_f
     }
 
 
-def time_block_ms(fn, iters: int) -> float:
+def time_block_event_and_wall(fn, iters: int) -> tuple[float, float]:
+    """Return (npu_event_ms, host_wall_ms) averaged over `iters` calls."""
+    start_ev = torch.npu.Event(enable_timing=True)
+    end_ev = torch.npu.Event(enable_timing=True)
     torch.npu.synchronize()
     t0 = time.perf_counter()
+    start_ev.record()
     for _ in range(iters):
         fn()
+    end_ev.record()
     torch.npu.synchronize()
-    return (time.perf_counter() - t0) * 1000.0 / iters
+    wall_ms = (time.perf_counter() - t0) * 1000.0 / iters
+    dev_ms = float(start_ev.elapsed_time(end_ev)) / iters
+    return dev_ms, wall_ms
 
 
 def make_inputs(rows: int, seed: int):
@@ -197,7 +224,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="P0-1 Ascend C h3_mod.cpp AB/BA benchmark")
     parser.add_argument("--lib", required=True, help="Path to compiled libh3mod.so")
     parser.add_argument("--out", default="h3_mod_abba_results.json", help="Output JSON path")
-    parser.add_argument("--vllm-omni-path", default="", help="Optional path prepended to sys.path")
+    parser.add_argument(
+        "--overlay-indexed-mod",
+        default=str(Path(__file__).resolve().parents[2] / "overlay/vllm_omni_overlay/diffusion/layers/indexed_modulation.py"),
+        help="Path to overlay indexed_modulation.py (provides MODE=0 and MODE=4)",
+    )
     parser.add_argument("--rounds", type=int, default=10, help="AB/BA alternating rounds (default: 10)")
     parser.add_argument("--warmup-rounds", type=int, default=2, help="Warmup rounds per shape (default: 2)")
     parser.add_argument("--iters-per-round", type=int, default=5, help="Kernel calls per round (default: 5)")
@@ -205,9 +236,6 @@ def main() -> None:
     parser.add_argument("--msprof-rows", type=int, default=16528, help="Rows for --msprof-target")
     parser.add_argument("--msprof-iters", type=int, default=5, help="Iterations for --msprof-target")
     args = parser.parse_args()
-
-    if args.vllm_omni_path:
-        sys.path.insert(0, args.vllm_omni_path)
 
     torch.npu.set_device(torch.device("npu:0"))
     lib = load_ascendc_lib(args.lib)
@@ -225,13 +253,14 @@ def main() -> None:
         print(f"MSPROF_TARGET_DONE rows={args.msprof_rows} cores={cores} iters={args.msprof_iters}", flush=True)
         return
 
-    from vllm_omni.diffusion.layers.indexed_modulation import rms_norm_indexed_scale_shift
+    im_mod, im_file = load_indexed_modulation(args.overlay_indexed_mod)
+    rms_norm_indexed_scale_shift = im_mod.rms_norm_indexed_scale_shift
 
     def call_triton(mode: str, x, w, sh, sc, idx):
         os.environ["VLLM_OMNI_NPU_MODULATION_TILED"] = mode
         return rms_norm_indexed_scale_shift(x, w, sh, sc, idx, EPS)
 
-    env_info = detect_environment(args.lib)
+    env_info = detect_environment(args.lib, im_file)
     results = {
         "environment": env_info,
         "config": {
@@ -247,6 +276,7 @@ def main() -> None:
             "iters_per_round": args.iters_per_round,
             "build_defs": os.environ.get("H3_DEFS", "-DH3_SCALAR_MEAN"),
             "build_cmd": os.environ.get("H3_BUILD_CMD", ""),
+            "timing_note": "device_event_ms uses torch.npu.Event (pure NPU execution; ascendc reuses preallocated output); host_wall_ms uses time.perf_counter around synchronize()",
         },
         "runs": [],
     }
@@ -254,16 +284,17 @@ def main() -> None:
     for seed in SEEDS:
         for rows in ROW_SHAPES:
             x, w, sh, sc, idx = make_inputs(rows, seed)
+            out_buf = torch.empty_like(x)
 
             fns = {
                 "triton_mode0": lambda: call_triton("0", x, w, sh, sc, idx),
                 "triton_mode4": lambda: call_triton("4", x, w, sh, sc, idx),
-                "ascendc": lambda: run_ascendc(lib, cores, x, w, sh, sc, idx),
+                "ascendc": lambda: run_ascendc(lib, cores, x, w, sh, sc, idx, out=out_buf),
             }
             forward_order = ("triton_mode0", "triton_mode4", "ascendc")
             reverse_order = ("ascendc", "triton_mode4", "triton_mode0")
 
-            # Warmup rounds (not recorded)
+            # Warmup rounds (triggers Triton JIT compilation before measurement)
             for wr in range(args.warmup_rounds):
                 order = forward_order if wr % 2 == 0 else reverse_order
                 for key in order:
@@ -271,53 +302,73 @@ def main() -> None:
                         fns[key]()
             torch.npu.synchronize()
 
-            # Strict AB/BA alternating measured rounds
-            per_round_ms: dict[str, list[float]] = {k: [] for k in forward_order}
+            per_round_dev: dict[str, list[float]] = {k: [] for k in forward_order}
+            per_round_wall: dict[str, list[float]] = {k: [] for k in forward_order}
             for r in range(args.rounds):
                 order = forward_order if r % 2 == 0 else reverse_order
                 for key in order:
-                    per_round_ms[key].append(round(time_block_ms(fns[key], args.iters_per_round), 6))
+                    dev_ms, wall_ms = time_block_event_and_wall(fns[key], args.iters_per_round)
+                    per_round_dev[key].append(round(dev_ms, 6))
+                    per_round_wall[key].append(round(wall_ms, 6))
 
-            # Accuracy against FP64 CPU reference
             out_m0 = fns["triton_mode0"]()
             out_m4 = fns["triton_mode4"]()
-            out_ac = fns["ascendc"]()
+            out_ac = run_ascendc(lib, cores, x, w, sh, sc, idx)
             torch.npu.synchronize()
-            ref = fp64_reference(x, w, sh, sc, idx)
+            ref_spec, ref_cont = fp64_references(x, w, sh, sc, idx)
 
-            med_m0 = round(statistics.median(per_round_ms["triton_mode0"]), 6)
-            med_m4 = round(statistics.median(per_round_ms["triton_mode4"]), 6)
-            med_ac = round(statistics.median(per_round_ms["ascendc"]), 6)
+            med_m0 = round(statistics.median(per_round_dev["triton_mode0"]), 6)
+            med_m4 = round(statistics.median(per_round_dev["triton_mode4"]), 6)
+            med_ac = round(statistics.median(per_round_dev["ascendc"]), 6)
+            wall_m0 = round(statistics.median(per_round_wall["triton_mode0"]), 6)
+            wall_m4 = round(statistics.median(per_round_wall["triton_mode4"]), 6)
+            wall_ac = round(statistics.median(per_round_wall["ascendc"]), 6)
 
             entry = {
                 "seed": seed,
                 "T": rows,
-                "latency_ms": {
+                "device_event_ms": {
                     "triton_mode0_median": med_m0,
                     "triton_mode4_median": med_m4,
                     "ascendc_median": med_ac,
                     "speedup_vs_mode0": round(med_m0 / med_ac, 4) if med_ac > 0 else None,
                     "speedup_vs_mode4": round(med_m4 / med_ac, 4) if med_ac > 0 else None,
-                    "per_round_ms": per_round_ms,
+                    "per_round_ms": per_round_dev,
                 },
-                "accuracy_vs_fp64": {
-                    "triton_mode0": accuracy_against_fp64(out_m0, ref),
-                    "triton_mode4": accuracy_against_fp64(out_m4, ref),
-                    "ascendc": accuracy_against_fp64(out_ac, ref),
+                "host_wall_ms": {
+                    "triton_mode0_median": wall_m0,
+                    "triton_mode4_median": wall_m4,
+                    "ascendc_median": wall_ac,
+                    "speedup_vs_mode0": round(wall_m0 / wall_ac, 4) if wall_ac > 0 else None,
+                    "speedup_vs_mode4": round(wall_m4 / wall_ac, 4) if wall_ac > 0 else None,
+                    "per_round_ms": per_round_wall,
                 },
-                "ascendc_vs_triton_mode0": head_to_head_closer(out_ac, out_m0, ref),
-                "ascendc_vs_triton_mode4": head_to_head_closer(out_ac, out_m4, ref),
+                "accuracy_vs_fp64_spec": {
+                    "triton_mode0": accuracy_against_fp64(out_m0, ref_spec),
+                    "triton_mode4": accuracy_against_fp64(out_m4, ref_spec),
+                    "ascendc": accuracy_against_fp64(out_ac, ref_spec),
+                    "ascendc_vs_triton_mode0": head_to_head_closer(out_ac, out_m0, ref_spec),
+                    "ascendc_vs_triton_mode4": head_to_head_closer(out_ac, out_m4, ref_spec),
+                },
+                "accuracy_vs_fp64_continuous": {
+                    "triton_mode0": accuracy_against_fp64(out_m0, ref_cont),
+                    "triton_mode4": accuracy_against_fp64(out_m4, ref_cont),
+                    "ascendc": accuracy_against_fp64(out_ac, ref_cont),
+                    "ascendc_vs_triton_mode0": head_to_head_closer(out_ac, out_m0, ref_cont),
+                    "ascendc_vs_triton_mode4": head_to_head_closer(out_ac, out_m4, ref_cont),
+                },
             }
             results["runs"].append(entry)
             print(
-                f"[seed={seed} T={rows:5d}] m0={med_m0:.4f}ms m4={med_m4:.4f}ms "
-                f"ascendc={med_ac:.4f}ms ({entry['latency_ms']['speedup_vs_mode0']:.2f}x vs m0, "
-                f"{entry['latency_ms']['speedup_vs_mode4']:.2f}x vs m4) "
-                f"rel_rms(ac)={entry['accuracy_vs_fp64']['ascendc']['rel_rms']:.6f}",
+                f"[seed={seed} T={rows:5d}] dev: m0={med_m0:.4f}ms m4={med_m4:.4f}ms ac={med_ac:.4f}ms "
+                f"({entry['device_event_ms']['speedup_vs_mode0']:.2f}x m0, {entry['device_event_ms']['speedup_vs_mode4']:.2f}x m4) | "
+                f"spec_rms(m0/m4/ac)={entry['accuracy_vs_fp64_spec']['triton_mode0']['rel_rms']:.6f}/"
+                f"{entry['accuracy_vs_fp64_spec']['triton_mode4']['rel_rms']:.6f}/"
+                f"{entry['accuracy_vs_fp64_spec']['ascendc']['rel_rms']:.6f}",
                 flush=True,
             )
 
-            del x, w, sh, sc, idx, out_m0, out_m4, out_ac, ref
+            del x, w, sh, sc, idx, out_buf, out_m0, out_m4, out_ac, ref_spec, ref_cont
             torch.npu.empty_cache()
 
     out_path = Path(args.out)

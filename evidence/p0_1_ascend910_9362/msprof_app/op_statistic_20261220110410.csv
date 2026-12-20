@@ -1,0 +1,5 @@
+Device_id,OP Type,Core Type,Count,Total Time(us),Min Time(us),Avg Time(us),Max Time(us),Ratio(%)
+0,DSARandomNormal,DSA_SQE,4,8403.72,1.82,2100.93,8396.28,69.094
+0,rms_norm_indexed,AI_CORE,7,3320.86,473.1,474.409,479.2,27.304
+0,Cast,AI_VECTOR_CORE,5,435.32,2.4,87.064,419.8,3.579
+0,DSARandomUniform,DSA_SQE,1,2.84,2.84,2.84,2.84,0.023

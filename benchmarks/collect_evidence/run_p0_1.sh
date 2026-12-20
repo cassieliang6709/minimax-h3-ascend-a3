@@ -3,14 +3,13 @@
 #   1) Compile ascendc/src/h3_mod.cpp with default -DH3_SCALAR_MEAN
 #   2) Record build command + nm -D exported symbols
 #   3) Run strict AB/BA 10-round benchmark across 2 seeds x 11 T shapes -> h3_mod_abba_results.json
-#   4) Run msprof op (or msprof fallback) on T=16528 -> raw CSV/log
+#   4) Run msprof op targeted specifically at --kernel-name=rms_norm_indexed + msprof app_prof
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 OUT_DIR="${OUT_DIR:-$REPO_ROOT/evidence_out/p0_1}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
-VLLM_OMNI_PATH="${VLLM_OMNI_PATH:-}"
 
 mkdir -p "$OUT_DIR"
 
@@ -27,25 +26,26 @@ export H3_BUILD_CMD="bash $REPO_ROOT/ascendc/src/build.sh $REPO_ROOT/ascendc/src
   nm -D "$LIB_OUT"
 } | tee "$BUILD_LOG"
 
-echo "=== [2/3] Running P0-1 AB/BA 10 rounds x 2 seeds x 11 shapes ==="
-EXTRA_ARGS=()
-if [[ -n "$VLLM_OMNI_PATH" ]]; then
-  EXTRA_ARGS+=(--vllm-omni-path "$VLLM_OMNI_PATH")
-fi
+echo "=== [2/3] Running P0-1 AB/BA 10 rounds x 2 seeds x 11 shapes (overlay MODE=0/4 vs Ascend C) ==="
 "$PYTHON_BIN" "$SCRIPT_DIR/p0_1_h3_mod_abba.py" \
   --lib "$LIB_OUT" \
-  --out "$OUT_DIR/h3_mod_abba_results.json" \
-  "${EXTRA_ARGS[@]}"
+  --overlay-indexed-mod "$REPO_ROOT/overlay/vllm_omni_overlay/diffusion/layers/indexed_modulation.py" \
+  --out "$OUT_DIR/h3_mod_abba_results.json"
 
-echo "=== [3/3] Profiling T=16528 with msprof op / msprof ==="
+echo "=== [3/3] Profiling T=16528 rms_norm_indexed with msprof op + msprof ==="
 MSPROF_DIR="$OUT_DIR/msprof_T16528"
+rm -rf "$MSPROF_DIR"
 mkdir -p "$MSPROF_DIR"
 TARGET_CMD="$PYTHON_BIN $SCRIPT_DIR/p0_1_h3_mod_abba.py --lib $LIB_OUT --msprof-target --msprof-rows 16528 --msprof-iters 5"
 
 if command -v msprof >/dev/null 2>&1; then
-  if msprof op --help >/dev/null 2>&1; then
-    msprof op --output="$MSPROF_DIR" --application="$TARGET_CMD" 2>&1 | tee "$OUT_DIR/msprof_op.log" || true
-  fi
+  msprof op \
+    --kernel-name="rms_norm_indexed" \
+    --launch-count=5 \
+    --output="$MSPROF_DIR/op_prof" \
+    --application="$TARGET_CMD" \
+    2>&1 | tee "$OUT_DIR/msprof_op.log" || true
+
   msprof \
     --output="$MSPROF_DIR/app_prof" \
     --application="$TARGET_CMD" \

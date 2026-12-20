@@ -1,0 +1,3401 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-20T11:01:27.591520+00:00",
+    "hostname": "pod-8bfe4ae9d7854176a79324650a58e737",
+    "python": "3.12.16 (main, Oct 28 2026, 14:08:40) [GCC 11.4.0]",
+    "torch": "2.10.0+cpu",
+    "torch_npu": "2.10.0.post7",
+    "device_count": 2,
+    "device_name": "Ascend910_9362",
+    "device_properties": {
+      "L2_cache_size": 176160768,
+      "cube_core_num": 20,
+      "multi_processor_count": 40,
+      "name": "Ascend910_9362",
+      "total_memory": 65787658240,
+      "vector_core_num": 40
+    },
+    "ascend_toolkit_home": "/usr/local/Ascend/cann-9.2.1",
+    "cann_version_files": {},
+    "indexed_modulation_source": "/opt/atomgit/minimax-h3-ascend-a3/overlay/vllm_omni_overlay/diffusion/layers/indexed_modulation.py",
+    "lib_path": "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_1_v2/libh3mod.so",
+    "nm_D_exported": "0000000000025724 T rms_norm_indexed\n00000000000257b4 T rms_norm_indexed_launch",
+    "npu_smi_info": "+------------------------------------------------------------------------------------------------+\n| npu-smi 25.5.5                   Version: 25.5.5                                               |\n+---------------------------+---------------+----------------------------------------------------+\n| NPU   Name                | Health        | Power(W)    Temp(C)           Hugepages-Usage(page)|\n| Chip  Phy-ID              | Bus-Id        | AICore(%)   Memory-Usage(MB)  HBM-Usage(MB)        |\n+===========================+===============+====================================================+\n| 0     Ascend910           | OK            | 165.0       45                0    / 0             |\n| 0     0                   | 0000:0B:00.0  | 0           0    / 0          3263 / 65536         |\n+------------------------------------------------------------------------------------------------+\n| 0     Ascend910           | OK            | -           44                0    / 0             |\n| 1     1                   | 0000:0A:00.0  | 0           0    / 0          2879 / 65536         |\n+===========================+===============+====================================================+\n+---------------------------+---------------+----------------------------------------------------+\n| NPU     Chip              | Process id    | Process name             | Process memory(MB)      |\n+===========================+===============+====================================================+\n| 0       0                 | 1034          | python3                  | 106                     |\n+===========================+===============+====================================================+\n"
+  },
+  "config": {
+    "seeds": [
+      8395,
+      11391
+    ],
+    "row_shapes": [
+      1,
+      41,
+      144,
+      4096,
+      16431,
+      16480,
+      16512,
+      16528,
+      16544,
+      16576,
+      16640
+    ],
+    "hidden_size": 5376,
+    "num_mod_rows": 3,
+    "dtype": "bfloat16",
+    "eps": 1e-06,
+    "vector_cores_launched": 40,
+    "rounds": 10,
+    "warmup_rounds": 2,
+    "iters_per_round": 5,
+    "build_defs": "-DH3_SCALAR_MEAN",
+    "build_cmd": "bash /opt/atomgit/minimax-h3-ascend-a3/ascendc/src/build.sh /opt/atomgit/minimax-h3-ascend-a3/ascendc/src/h3_mod.cpp /opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_1_v2/libh3mod.so",
+    "timing_note": "device_event_ms uses torch.npu.Event (pure NPU execution; ascendc reuses preallocated output); host_wall_ms uses time.perf_counter around synchronize()"
+  },
+  "runs": [
+    {
+      "seed": 8395,
+      "T": 1,
+      "device_event_ms": {
+        "triton_mode0_median": 0.007876,
+        "triton_mode4_median": 0.00793,
+        "ascendc_median": 0.007928,
+        "speedup_vs_mode0": 0.9934,
+        "speedup_vs_mode4": 1.0003,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.189664,
+            0.007796,
+            0.00772,
+            0.007868,
+            0.007896,
+            0.008052,
+            0.007992,
+            0.007792,
+            0.007752,
+            0.007884
+          ],
+          "triton_mode4": [
+            0.0079,
+            0.007996,
+            0.00796,
+            0.007884,
+            0.007976,
+            0.008044,
+            0.007872,
+            0.007976,
+            0.007888,
+            0.007852
+          ],
+          "ascendc": [
+            0.007896,
+            0.008024,
+            0.00816,
+            0.00794,
+            0.007724,
+            0.007792,
+            0.007916,
+            0.007904,
+            0.007996,
+            0.00806
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.181356,
+        "triton_mode4_median": 0.182399,
+        "ascendc_median": 0.182125,
+        "speedup_vs_mode0": 0.9958,
+        "speedup_vs_mode4": 1.0015,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.354203,
+            0.181333,
+            0.181281,
+            0.18397,
+            0.179451,
+            0.182296,
+            0.180893,
+            0.181379,
+            0.182041,
+            0.177392
+          ],
+          "triton_mode4": [
+            0.150745,
+            0.183606,
+            0.181404,
+            0.183544,
+            0.181993,
+            0.182632,
+            0.182166,
+            0.182781,
+            0.180567,
+            0.182803
+          ],
+          "ascendc": [
+            0.18131,
+            0.18343,
+            0.182559,
+            0.181991,
+            0.181971,
+            0.181902,
+            0.182258,
+            0.182609,
+            0.181988,
+            0.182969
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021459895,
+          "max_abs": 0.0546875,
+          "mean_abs": 0.0021266274
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021459895,
+          "max_abs": 0.0546875,
+          "mean_abs": 0.0021266274
+        },
+        "ascendc": {
+          "rel_rms": 0.001625307,
+          "max_abs": 0.02990723,
+          "mean_abs": 0.0017126942
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 1052,
+          "mine_closer": 1024,
+          "triton_closer": 0,
+          "tie": 28
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 1052,
+          "mine_closer": 1024,
+          "triton_closer": 0,
+          "tie": 28
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016734328,
+          "max_abs": 0.02964497,
+          "mean_abs": 0.0017361151
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016734328,
+          "max_abs": 0.02964497,
+          "mean_abs": 0.0017361151
+        },
+        "ascendc": {
+          "rel_rms": 0.0021744673,
+          "max_abs": 0.05150986,
+          "mean_abs": 0.0021363252
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 1052,
+          "mine_closer": 0,
+          "triton_closer": 1052,
+          "tie": 0
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 1052,
+          "mine_closer": 0,
+          "triton_closer": 1052,
+          "tie": 0
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 41,
+      "device_event_ms": {
+        "triton_mode0_median": 0.008154,
+        "triton_mode4_median": 0.007946,
+        "ascendc_median": 0.008134,
+        "speedup_vs_mode0": 1.0025,
+        "speedup_vs_mode4": 0.9769,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.008016,
+            0.011216,
+            0.008616,
+            0.00782,
+            0.007908,
+            0.00798,
+            0.008628,
+            0.008404,
+            0.007896,
+            0.008292
+          ],
+          "triton_mode4": [
+            0.007816,
+            0.008088,
+            0.007892,
+            0.007784,
+            0.008028,
+            0.00794,
+            0.007772,
+            0.00796,
+            0.007952,
+            0.008076
+          ],
+          "ascendc": [
+            0.007968,
+            0.008068,
+            0.008296,
+            0.00844,
+            0.008156,
+            0.008452,
+            0.00816,
+            0.008112,
+            0.008072,
+            0.008048
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.181323,
+        "triton_mode4_median": 0.181482,
+        "ascendc_median": 0.181691,
+        "speedup_vs_mode0": 0.998,
+        "speedup_vs_mode4": 0.9988,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.181895,
+            0.185071,
+            0.180439,
+            0.180599,
+            0.181399,
+            0.181247,
+            0.182879,
+            0.18221,
+            0.181006,
+            0.180829
+          ],
+          "triton_mode4": [
+            0.181218,
+            0.182201,
+            0.178987,
+            0.182999,
+            0.179972,
+            0.183091,
+            0.180969,
+            0.181747,
+            0.181769,
+            0.181017
+          ],
+          "ascendc": [
+            0.180823,
+            0.181654,
+            0.182403,
+            0.182789,
+            0.181165,
+            0.182484,
+            0.181281,
+            0.181727,
+            0.181418,
+            0.182217
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021405364,
+          "max_abs": 0.125,
+          "mean_abs": 0.0020982655
+        },
+        "triton_mode4": {
+          "rel_rms": 0.002140511,
+          "max_abs": 0.125,
+          "mean_abs": 0.0020982448
+        },
+        "ascendc": {
+          "rel_rms": 0.0016618759,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017055519
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 43249,
+          "mine_closer": 41981,
+          "triton_closer": 1,
+          "tie": 1267
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 43248,
+          "mine_closer": 41980,
+          "triton_closer": 1,
+          "tie": 1267
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016536734,
+          "max_abs": 0.06085587,
+          "mean_abs": 0.0017046089
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016536734,
+          "max_abs": 0.06085587,
+          "mean_abs": 0.0017046089
+        },
+        "ascendc": {
+          "rel_rms": 0.0021378892,
+          "max_abs": 0.09814072,
+          "mean_abs": 0.0020976798
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 43249,
+          "mine_closer": 1,
+          "triton_closer": 43247,
+          "tie": 1
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 43248,
+          "mine_closer": 1,
+          "triton_closer": 43247,
+          "tie": 0
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 144,
+      "device_event_ms": {
+        "triton_mode0_median": 0.015312,
+        "triton_mode4_median": 0.00998,
+        "ascendc_median": 0.011396,
+        "speedup_vs_mode0": 1.3436,
+        "speedup_vs_mode4": 0.8757,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.015084,
+            0.01484,
+            0.015388,
+            0.015068,
+            0.01528,
+            0.015388,
+            0.015348,
+            0.015352,
+            0.015228,
+            0.015344
+          ],
+          "triton_mode4": [
+            0.009828,
+            0.009972,
+            0.010016,
+            0.010068,
+            0.009828,
+            0.00988,
+            0.010004,
+            0.01002,
+            0.0098,
+            0.009988
+          ],
+          "ascendc": [
+            0.011444,
+            0.0114,
+            0.011424,
+            0.011392,
+            0.01148,
+            0.01122,
+            0.011524,
+            0.011156,
+            0.011084,
+            0.01108
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.183992,
+        "triton_mode4_median": 0.178502,
+        "ascendc_median": 0.181959,
+        "speedup_vs_mode0": 1.0112,
+        "speedup_vs_mode4": 0.981,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.157847,
+            0.186545,
+            0.18011,
+            0.186498,
+            0.179497,
+            0.187224,
+            0.17995,
+            0.187609,
+            0.181486,
+            0.187545
+          ],
+          "triton_mode4": [
+            0.176454,
+            0.180517,
+            0.177007,
+            0.181348,
+            0.174291,
+            0.180792,
+            0.174692,
+            0.179997,
+            0.175582,
+            0.180703
+          ],
+          "ascendc": [
+            0.183075,
+            0.181579,
+            0.183069,
+            0.177695,
+            0.183142,
+            0.177818,
+            0.18301,
+            0.18234,
+            0.181367,
+            0.181259
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021470737,
+          "max_abs": 0.125,
+          "mean_abs": 0.0020954883
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021470652,
+          "max_abs": 0.125,
+          "mean_abs": 0.0020954801
+        },
+        "ascendc": {
+          "rel_rms": 0.001659371,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017039667
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 151355,
+          "mine_closer": 146827,
+          "triton_closer": 2,
+          "tie": 4526
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 151353,
+          "mine_closer": 146825,
+          "triton_closer": 2,
+          "tie": 4526
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016579081,
+          "max_abs": 0.0614624,
+          "mean_abs": 0.0017041285
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016579081,
+          "max_abs": 0.0614624,
+          "mean_abs": 0.0017041285
+        },
+        "ascendc": {
+          "rel_rms": 0.002149076,
+          "max_abs": 0.12039185,
+          "mean_abs": 0.0020982698
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 151355,
+          "mine_closer": 1,
+          "triton_closer": 151347,
+          "tie": 7
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 151353,
+          "mine_closer": 1,
+          "triton_closer": 151347,
+          "tie": 5
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 4096,
+      "device_event_ms": {
+        "triton_mode0_median": 0.26705,
+        "triton_mode4_median": 0.245606,
+        "ascendc_median": 0.12154,
+        "speedup_vs_mode0": 2.1972,
+        "speedup_vs_mode4": 2.0208,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.26716,
+            0.267336,
+            0.267312,
+            0.266624,
+            0.267608,
+            0.266724,
+            0.293304,
+            0.26694,
+            0.266828,
+            0.266604
+          ],
+          "triton_mode4": [
+            0.120096,
+            0.257092,
+            0.2121,
+            0.257236,
+            0.212004,
+            0.257068,
+            0.234536,
+            0.25708,
+            0.212068,
+            0.256676
+          ],
+          "ascendc": [
+            0.121464,
+            0.121416,
+            0.121696,
+            0.121212,
+            0.121184,
+            0.121656,
+            0.12154,
+            0.12154,
+            0.121548,
+            0.121584
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.372652,
+        "triton_mode4_median": 0.317025,
+        "ascendc_median": 0.182607,
+        "speedup_vs_mode0": 2.0407,
+        "speedup_vs_mode4": 1.7361,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.970836,
+            0.371609,
+            0.362599,
+            0.372411,
+            0.361559,
+            0.372893,
+            0.387619,
+            0.373151,
+            0.361777,
+            0.373365
+          ],
+          "triton_mode4": [
+            0.815169,
+            0.316542,
+            0.306702,
+            0.320518,
+            0.306952,
+            0.317509,
+            0.302866,
+            0.319034,
+            0.30569,
+            0.318032
+          ],
+          "ascendc": [
+            0.181511,
+            0.182069,
+            0.272675,
+            0.180759,
+            0.271775,
+            0.179819,
+            0.253407,
+            0.182745,
+            0.271175,
+            0.182469
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021443564,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020957311
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021443633,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020957301
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588396,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017047492
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 4292933,
+          "mine_closer": 4164951,
+          "triton_closer": 98,
+          "tie": 127884
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 4292931,
+          "mine_closer": 4164948,
+          "triton_closer": 98,
+          "tie": 127885
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.001657812,
+          "max_abs": 0.10617828,
+          "mean_abs": 0.0017054304
+        },
+        "triton_mode4": {
+          "rel_rms": 0.001657812,
+          "max_abs": 0.10617828,
+          "mean_abs": 0.0017054304
+        },
+        "ascendc": {
+          "rel_rms": 0.0021442666,
+          "max_abs": 0.14382172,
+          "mean_abs": 0.0020969934
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 4292933,
+          "mine_closer": 16,
+          "triton_closer": 4292694,
+          "tie": 223
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 4292931,
+          "mine_closer": 23,
+          "triton_closer": 4292691,
+          "tie": 217
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 16431,
+      "device_event_ms": {
+        "triton_mode0_median": 1.120254,
+        "triton_mode4_median": 0.487674,
+        "ascendc_median": 0.47175,
+        "speedup_vs_mode0": 2.3747,
+        "speedup_vs_mode4": 1.0338,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.120172,
+            1.120076,
+            1.120928,
+            1.119316,
+            1.1212,
+            1.120336,
+            1.122084,
+            1.11958,
+            1.121228,
+            1.119524
+          ],
+          "triton_mode4": [
+            0.487544,
+            0.488908,
+            0.48656,
+            0.487988,
+            0.486528,
+            0.487912,
+            0.487296,
+            0.487996,
+            0.487236,
+            0.487804
+          ],
+          "ascendc": [
+            0.471568,
+            0.471964,
+            0.47202,
+            0.471752,
+            0.471624,
+            0.471596,
+            0.471908,
+            0.47174,
+            0.472196,
+            0.471748
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.59521,
+        "triton_mode4_median": 1.044145,
+        "ascendc_median": 0.954968,
+        "speedup_vs_mode0": 1.6704,
+        "speedup_vs_mode4": 1.0934,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.460914,
+            1.591268,
+            1.744551,
+            1.592632,
+            1.74767,
+            1.595682,
+            1.743879,
+            1.593634,
+            1.745601,
+            1.594738
+          ],
+          "triton_mode4": [
+            1.109821,
+            0.979354,
+            1.109507,
+            0.980074,
+            1.106659,
+            0.980172,
+            1.110427,
+            0.981176,
+            1.108089,
+            0.981632
+          ],
+          "ascendc": [
+            0.94454,
+            0.963552,
+            0.94761,
+            0.96346,
+            0.947636,
+            0.961794,
+            0.947298,
+            0.961379,
+            0.948558,
+            0.962678
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021441247,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955943
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021441247,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955928
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588367,
+          "max_abs": 0.125,
+          "mean_abs": 0.001704909
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17207824,
+          "mine_closer": 16693544,
+          "triton_closer": 344,
+          "tie": 513936
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17207816,
+          "mine_closer": 16693533,
+          "triton_closer": 344,
+          "tie": 513939
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016586343,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058046
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016586343,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058046
+        },
+        "ascendc": {
+          "rel_rms": 0.0021443053,
+          "max_abs": 0.15135574,
+          "mean_abs": 0.0020972092
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17207824,
+          "mine_closer": 66,
+          "triton_closer": 17206876,
+          "tie": 882
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17207816,
+          "mine_closer": 93,
+          "triton_closer": 17206853,
+          "tie": 870
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 16480,
+      "device_event_ms": {
+        "triton_mode0_median": 1.123144,
+        "triton_mode4_median": 0.487686,
+        "ascendc_median": 0.474018,
+        "speedup_vs_mode0": 2.3694,
+        "speedup_vs_mode4": 1.0288,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.125556,
+            1.121796,
+            1.123316,
+            1.122152,
+            1.124468,
+            1.121316,
+            1.12374,
+            1.122972,
+            1.123424,
+            1.122104
+          ],
+          "triton_mode4": [
+            0.48668,
+            0.488248,
+            0.487052,
+            0.48794,
+            0.487196,
+            0.488276,
+            0.486892,
+            0.48784,
+            0.487532,
+            0.487912
+          ],
+          "ascendc": [
+            0.474104,
+            0.473484,
+            0.474056,
+            0.473388,
+            0.47398,
+            0.473884,
+            0.47412,
+            0.474844,
+            0.474232,
+            0.473892
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.641127,
+        "triton_mode4_median": 1.040584,
+        "ascendc_median": 0.955449,
+        "speedup_vs_mode0": 1.7177,
+        "speedup_vs_mode4": 1.0891,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.684,
+            1.596774,
+            1.746131,
+            1.594896,
+            1.747205,
+            1.593334,
+            1.746927,
+            1.598254,
+            1.738481,
+            1.597618
+          ],
+          "triton_mode4": [
+            1.103237,
+            0.965334,
+            1.108365,
+            0.97699,
+            1.107853,
+            0.977931,
+            1.107821,
+            0.976812,
+            1.108773,
+            0.975559
+          ],
+          "ascendc": [
+            0.948198,
+            0.964776,
+            0.949926,
+            0.961754,
+            0.950166,
+            0.964096,
+            0.94955,
+            0.962164,
+            0.948789,
+            0.960732
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021440853,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955833
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021440852,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955819
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588387,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017049093
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17258600,
+          "mine_closer": 16742871,
+          "triton_closer": 347,
+          "tie": 515382
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17258592,
+          "mine_closer": 16742859,
+          "triton_closer": 347,
+          "tie": 515386
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016586233,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058018
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016586233,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058018
+        },
+        "ascendc": {
+          "rel_rms": 0.0021442627,
+          "max_abs": 0.15135574,
+          "mean_abs": 0.0020971857
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17258600,
+          "mine_closer": 66,
+          "triton_closer": 17257648,
+          "tie": 886
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17258592,
+          "mine_closer": 93,
+          "triton_closer": 17257625,
+          "tie": 874
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 16512,
+      "device_event_ms": {
+        "triton_mode0_median": 1.125568,
+        "triton_mode4_median": 0.489294,
+        "ascendc_median": 0.474724,
+        "speedup_vs_mode0": 2.371,
+        "speedup_vs_mode4": 1.0307,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.126528,
+            1.123772,
+            1.125668,
+            1.123852,
+            1.127056,
+            1.124056,
+            1.126484,
+            1.125468,
+            1.126996,
+            1.124944
+          ],
+          "triton_mode4": [
+            0.488676,
+            0.48958,
+            0.488852,
+            0.489968,
+            0.488708,
+            0.4909,
+            0.488484,
+            0.490444,
+            0.489008,
+            0.489776
+          ],
+          "ascendc": [
+            0.474504,
+            0.47508,
+            0.475144,
+            0.47488,
+            0.47456,
+            0.47474,
+            0.474492,
+            0.474636,
+            0.474708,
+            0.475232
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.597435,
+        "triton_mode4_median": 1.03992,
+        "ascendc_median": 0.953538,
+        "speedup_vs_mode0": 1.6753,
+        "speedup_vs_mode4": 1.0906,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.431945,
+            1.596448,
+            1.746673,
+            1.596849,
+            1.752174,
+            1.59423,
+            1.745909,
+            1.594808,
+            1.743805,
+            1.598021
+          ],
+          "triton_mode4": [
+            1.101217,
+            0.977748,
+            1.109261,
+            0.97691,
+            1.100345,
+            0.976001,
+            1.105873,
+            0.979495,
+            1.105826,
+            0.978517
+          ],
+          "ascendc": [
+            0.946724,
+            0.964436,
+            0.948192,
+            0.95886,
+            0.94731,
+            0.964322,
+            0.948216,
+            0.964468,
+            0.947776,
+            0.96165
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021440761,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955811
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021440761,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955797
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588383,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017049121
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17291940,
+          "mine_closer": 16775210,
+          "triton_closer": 348,
+          "tie": 516382
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17291932,
+          "mine_closer": 16775198,
+          "triton_closer": 348,
+          "tie": 516386
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016586282,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058044
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016586282,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058044
+        },
+        "ascendc": {
+          "rel_rms": 0.0021442503,
+          "max_abs": 0.15135574,
+          "mean_abs": 0.0020971829
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17291940,
+          "mine_closer": 66,
+          "triton_closer": 17290987,
+          "tie": 887
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17291932,
+          "mine_closer": 93,
+          "triton_closer": 17290964,
+          "tie": 875
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 16528,
+      "device_event_ms": {
+        "triton_mode0_median": 1.126696,
+        "triton_mode4_median": 0.490618,
+        "ascendc_median": 0.474952,
+        "speedup_vs_mode0": 2.3722,
+        "speedup_vs_mode4": 1.033,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.127964,
+            1.126192,
+            1.126836,
+            1.126356,
+            1.127956,
+            1.1266,
+            1.12744,
+            1.125356,
+            1.126792,
+            1.125432
+          ],
+          "triton_mode4": [
+            0.491032,
+            0.490276,
+            0.489792,
+            0.490604,
+            0.489608,
+            0.491328,
+            0.490632,
+            0.491296,
+            0.490564,
+            0.491652
+          ],
+          "ascendc": [
+            0.474756,
+            0.475012,
+            0.474892,
+            0.475544,
+            0.47466,
+            0.4752,
+            0.4748,
+            0.475264,
+            0.475424,
+            0.474652
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.671918,
+        "triton_mode4_median": 1.042658,
+        "ascendc_median": 0.955097,
+        "speedup_vs_mode0": 1.7505,
+        "speedup_vs_mode4": 1.0917,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.846225,
+            1.598132,
+            1.745005,
+            1.59887,
+            1.745823,
+            1.598544,
+            1.744967,
+            1.594008,
+            1.747561,
+            1.594654
+          ],
+          "triton_mode4": [
+            1.104583,
+            0.979535,
+            1.104391,
+            0.978041,
+            1.107301,
+            0.978869,
+            1.108117,
+            0.979491,
+            1.10858,
+            0.980926
+          ],
+          "ascendc": [
+            0.940536,
+            0.962618,
+            0.945918,
+            0.963598,
+            0.944656,
+            0.963258,
+            0.948048,
+            0.96339,
+            0.941092,
+            0.962146
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021440899,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955858
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021440899,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955844
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588529,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017049174
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17308639,
+          "mine_closer": 16791380,
+          "triton_closer": 348,
+          "tie": 516911
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17308631,
+          "mine_closer": 16791368,
+          "triton_closer": 348,
+          "tie": 516915
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016586327,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058018
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016586327,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058018
+        },
+        "ascendc": {
+          "rel_rms": 0.0021442717,
+          "max_abs": 0.15135574,
+          "mean_abs": 0.0020971845
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17308639,
+          "mine_closer": 66,
+          "triton_closer": 17307685,
+          "tie": 888
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17308631,
+          "mine_closer": 93,
+          "triton_closer": 17307662,
+          "tie": 876
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 16544,
+      "device_event_ms": {
+        "triton_mode0_median": 1.128454,
+        "triton_mode4_median": 0.490806,
+        "ascendc_median": 0.475668,
+        "speedup_vs_mode0": 2.3724,
+        "speedup_vs_mode4": 1.0318,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.129064,
+            1.128164,
+            1.130036,
+            1.128156,
+            1.129204,
+            1.128196,
+            1.129888,
+            1.127488,
+            1.128712,
+            1.127288
+          ],
+          "triton_mode4": [
+            0.490368,
+            0.491108,
+            0.49042,
+            0.490912,
+            0.489916,
+            0.491428,
+            0.4907,
+            0.491228,
+            0.48986,
+            0.49196
+          ],
+          "ascendc": [
+            0.475372,
+            0.476028,
+            0.47544,
+            0.475592,
+            0.475264,
+            0.47658,
+            0.475732,
+            0.47564,
+            0.475696,
+            0.476124
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.600197,
+        "triton_mode4_median": 1.038494,
+        "ascendc_median": 0.954815,
+        "speedup_vs_mode0": 1.6759,
+        "speedup_vs_mode4": 1.0876,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.423767,
+            1.600334,
+            1.745479,
+            1.60006,
+            1.751275,
+            1.599256,
+            1.746413,
+            1.599221,
+            1.746679,
+            1.597168
+          ],
+          "triton_mode4": [
+            1.104309,
+            0.980158,
+            1.102505,
+            0.979684,
+            1.096831,
+            0.97915,
+            1.105581,
+            0.976224,
+            1.105627,
+            0.979486
+          ],
+          "ascendc": [
+            0.946512,
+            0.961008,
+            0.948622,
+            0.963024,
+            0.94649,
+            0.965374,
+            0.94586,
+            0.962554,
+            0.947744,
+            0.96313
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021440715,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955778
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021440715,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955764
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588287,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017049107
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17325288,
+          "mine_closer": 16807532,
+          "triton_closer": 350,
+          "tie": 517406
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17325280,
+          "mine_closer": 16807520,
+          "triton_closer": 350,
+          "tie": 517410
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.00165862,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058004
+        },
+        "triton_mode4": {
+          "rel_rms": 0.00165862,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058004
+        },
+        "ascendc": {
+          "rel_rms": 0.0021442515,
+          "max_abs": 0.15135574,
+          "mean_abs": 0.0020971799
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17325288,
+          "mine_closer": 66,
+          "triton_closer": 17324333,
+          "tie": 889
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17325280,
+          "mine_closer": 93,
+          "triton_closer": 17324310,
+          "tie": 877
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 16576,
+      "device_event_ms": {
+        "triton_mode0_median": 1.131014,
+        "triton_mode4_median": 0.491762,
+        "ascendc_median": 0.476902,
+        "speedup_vs_mode0": 2.3716,
+        "speedup_vs_mode4": 1.0312,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.131348,
+            1.129324,
+            1.131696,
+            1.12972,
+            1.131652,
+            1.13068,
+            1.132152,
+            1.129776,
+            1.131848,
+            1.129712
+          ],
+          "triton_mode4": [
+            0.490656,
+            0.49252,
+            0.491412,
+            0.492284,
+            0.490604,
+            0.493204,
+            0.490632,
+            0.492112,
+            0.490672,
+            0.492152
+          ],
+          "ascendc": [
+            0.477128,
+            0.476784,
+            0.476912,
+            0.477056,
+            0.476476,
+            0.476892,
+            0.47666,
+            0.476356,
+            0.477364,
+            0.477628
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.6266,
+        "triton_mode4_median": 1.040094,
+        "ascendc_median": 0.954818,
+        "speedup_vs_mode0": 1.7036,
+        "speedup_vs_mode4": 1.0893,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.652886,
+            1.600315,
+            1.741635,
+            1.599855,
+            1.745669,
+            1.600138,
+            1.745673,
+            1.600218,
+            1.745507,
+            1.600068
+          ],
+          "triton_mode4": [
+            1.101775,
+            0.978794,
+            1.103421,
+            0.979218,
+            1.101197,
+            0.979522,
+            1.100666,
+            0.977502,
+            1.103017,
+            0.975832
+          ],
+          "ascendc": [
+            0.948353,
+            0.96091,
+            0.947824,
+            0.960874,
+            0.948762,
+            0.963638,
+            0.945466,
+            0.963075,
+            0.947138,
+            0.963648
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.002144123,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955931
+        },
+        "triton_mode4": {
+          "rel_rms": 0.002144123,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020955916
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588449,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017049096
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17359143,
+          "mine_closer": 16840426,
+          "triton_closer": 350,
+          "tie": 518367
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17359134,
+          "mine_closer": 16840413,
+          "triton_closer": 350,
+          "tie": 518371
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016586259,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017057977
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016586259,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017057977
+        },
+        "ascendc": {
+          "rel_rms": 0.0021443011,
+          "max_abs": 0.15135574,
+          "mean_abs": 0.0020971948
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17359143,
+          "mine_closer": 66,
+          "triton_closer": 17358183,
+          "tie": 894
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17359134,
+          "mine_closer": 93,
+          "triton_closer": 17358160,
+          "tie": 881
+        }
+      }
+    },
+    {
+      "seed": 8395,
+      "T": 16640,
+      "device_event_ms": {
+        "triton_mode0_median": 1.133954,
+        "triton_mode4_median": 0.492606,
+        "ascendc_median": 0.477524,
+        "speedup_vs_mode0": 2.3747,
+        "speedup_vs_mode4": 1.0316,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.134368,
+            1.132996,
+            1.134244,
+            1.133664,
+            1.135136,
+            1.132992,
+            1.135688,
+            1.131828,
+            1.135148,
+            1.133272
+          ],
+          "triton_mode4": [
+            0.492272,
+            0.493264,
+            0.492044,
+            0.493152,
+            0.49172,
+            0.492952,
+            0.49228,
+            0.493548,
+            0.492804,
+            0.492408
+          ],
+          "ascendc": [
+            0.477188,
+            0.477384,
+            0.47768,
+            0.477748,
+            0.4776,
+            0.477448,
+            0.477292,
+            0.477916,
+            0.477356,
+            0.477748
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.603542,
+        "triton_mode4_median": 1.039449,
+        "ascendc_median": 0.954881,
+        "speedup_vs_mode0": 1.6793,
+        "speedup_vs_mode4": 1.0886,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.218605,
+            1.600631,
+            1.74301,
+            1.60342,
+            1.741734,
+            1.602496,
+            1.748103,
+            1.601156,
+            1.747127,
+            1.603664
+          ],
+          "triton_mode4": [
+            1.281166,
+            0.979533,
+            1.102465,
+            0.979687,
+            1.100933,
+            0.979506,
+            1.099068,
+            0.97983,
+            1.102859,
+            0.976928
+          ],
+          "ascendc": [
+            0.947731,
+            0.963454,
+            0.948488,
+            0.961418,
+            0.947244,
+            0.961275,
+            0.947848,
+            0.964524,
+            0.945632,
+            0.964195
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.002144123,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020956082
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021441229,
+          "max_abs": 0.16601562,
+          "mean_abs": 0.0020956068
+        },
+        "ascendc": {
+          "rel_rms": 0.0016588445,
+          "max_abs": 0.125,
+          "mean_abs": 0.0017049136
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17426453,
+          "mine_closer": 16905756,
+          "triton_closer": 358,
+          "tie": 520339
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17426446,
+          "mine_closer": 16905745,
+          "triton_closer": 358,
+          "tie": 520343
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016586048,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058019
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016586048,
+          "max_abs": 0.12138748,
+          "mean_abs": 0.0017058019
+        },
+        "ascendc": {
+          "rel_rms": 0.0021442794,
+          "max_abs": 0.15135574,
+          "mean_abs": 0.0020972062
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17426453,
+          "mine_closer": 66,
+          "triton_closer": 17425490,
+          "tie": 897
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17426446,
+          "mine_closer": 94,
+          "triton_closer": 17425467,
+          "tie": 885
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 1,
+      "device_event_ms": {
+        "triton_mode0_median": 0.007894,
+        "triton_mode4_median": 0.00796,
+        "ascendc_median": 0.007902,
+        "speedup_vs_mode0": 0.999,
+        "speedup_vs_mode4": 1.0073,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.00788,
+            0.008104,
+            0.008012,
+            0.007972,
+            0.007908,
+            0.007984,
+            0.00786,
+            0.007752,
+            0.007712,
+            0.007856
+          ],
+          "triton_mode4": [
+            0.007956,
+            0.007964,
+            0.00776,
+            0.008024,
+            0.007824,
+            0.008008,
+            0.00792,
+            0.007968,
+            0.008004,
+            0.0078
+          ],
+          "ascendc": [
+            0.007812,
+            0.007876,
+            0.007808,
+            0.007928,
+            0.0078,
+            0.00792,
+            0.007888,
+            0.007916,
+            0.007928,
+            0.00794
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.181132,
+        "triton_mode4_median": 0.182028,
+        "ascendc_median": 0.180952,
+        "speedup_vs_mode0": 1.001,
+        "speedup_vs_mode4": 1.0059,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.187669,
+            0.166515,
+            0.181283,
+            0.178321,
+            0.179843,
+            0.181923,
+            0.17968,
+            0.182199,
+            0.181276,
+            0.180988
+          ],
+          "triton_mode4": [
+            0.186743,
+            0.194424,
+            0.18123,
+            0.18146,
+            0.182113,
+            0.181553,
+            0.182351,
+            0.181943,
+            0.179758,
+            0.18314
+          ],
+          "ascendc": [
+            0.180127,
+            0.173161,
+            0.181493,
+            0.18151,
+            0.180029,
+            0.18062,
+            0.181894,
+            0.181284,
+            0.180543,
+            0.182085
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.002038029,
+          "max_abs": 0.04003906,
+          "mean_abs": 0.0020080171
+        },
+        "triton_mode4": {
+          "rel_rms": 0.002038029,
+          "max_abs": 0.04003906,
+          "mean_abs": 0.0020080171
+        },
+        "ascendc": {
+          "rel_rms": 0.0016065197,
+          "max_abs": 0.03076172,
+          "mean_abs": 0.0016291339
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 1032,
+          "mine_closer": 1004,
+          "triton_closer": 0,
+          "tie": 28
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 1032,
+          "mine_closer": 1004,
+          "triton_closer": 0,
+          "tie": 28
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0015653318,
+          "max_abs": 0.02480221,
+          "mean_abs": 0.0016257204
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0015653318,
+          "max_abs": 0.02480221,
+          "mean_abs": 0.0016257204
+        },
+        "ascendc": {
+          "rel_rms": 0.0021389008,
+          "max_abs": 0.05862617,
+          "mean_abs": 0.0020364141
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 1032,
+          "mine_closer": 0,
+          "triton_closer": 1032,
+          "tie": 0
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 1032,
+          "mine_closer": 0,
+          "triton_closer": 1032,
+          "tie": 0
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 41,
+      "device_event_ms": {
+        "triton_mode0_median": 0.007998,
+        "triton_mode4_median": 0.007936,
+        "ascendc_median": 0.00819,
+        "speedup_vs_mode0": 0.9766,
+        "speedup_vs_mode4": 0.969,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.007904,
+            0.008016,
+            0.008388,
+            0.008016,
+            0.008432,
+            0.008448,
+            0.007956,
+            0.00798,
+            0.007932,
+            0.00796
+          ],
+          "triton_mode4": [
+            0.007908,
+            0.008084,
+            0.007916,
+            0.007932,
+            0.00794,
+            0.00854,
+            0.008036,
+            0.007932,
+            0.007956,
+            0.00772
+          ],
+          "ascendc": [
+            0.008216,
+            0.008076,
+            0.008232,
+            0.008176,
+            0.008168,
+            0.008204,
+            0.008224,
+            0.007968,
+            0.008076,
+            0.008212
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.181264,
+        "triton_mode4_median": 0.181581,
+        "ascendc_median": 0.182117,
+        "speedup_vs_mode0": 0.9953,
+        "speedup_vs_mode4": 0.9971,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.181204,
+            0.181323,
+            0.182405,
+            0.180021,
+            0.182315,
+            0.179783,
+            0.178686,
+            0.181693,
+            0.178932,
+            0.181647
+          ],
+          "triton_mode4": [
+            0.181689,
+            0.178244,
+            0.181144,
+            0.182812,
+            0.180815,
+            0.182012,
+            0.182219,
+            0.182498,
+            0.180318,
+            0.181473
+          ],
+          "ascendc": [
+            0.179304,
+            0.181335,
+            0.182111,
+            0.182122,
+            0.182241,
+            0.183011,
+            0.182297,
+            0.179829,
+            0.181141,
+            0.183162
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021358899,
+          "max_abs": 0.08349609,
+          "mean_abs": 0.0020559808
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021358899,
+          "max_abs": 0.08349609,
+          "mean_abs": 0.0020559808
+        },
+        "ascendc": {
+          "rel_rms": 0.0016530368,
+          "max_abs": 0.0625,
+          "mean_abs": 0.001674025
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 42643,
+          "mine_closer": 41383,
+          "triton_closer": 3,
+          "tie": 1257
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 42643,
+          "mine_closer": 41383,
+          "triton_closer": 3,
+          "tie": 1257
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016472159,
+          "max_abs": 0.0620842,
+          "mean_abs": 0.0016748124
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016472159,
+          "max_abs": 0.0620842,
+          "mean_abs": 0.0016748124
+        },
+        "ascendc": {
+          "rel_rms": 0.0021320214,
+          "max_abs": 0.08048248,
+          "mean_abs": 0.0020585202
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 42643,
+          "mine_closer": 0,
+          "triton_closer": 42640,
+          "tie": 3
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 42643,
+          "mine_closer": 0,
+          "triton_closer": 42640,
+          "tie": 3
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 144,
+      "device_event_ms": {
+        "triton_mode0_median": 0.015166,
+        "triton_mode4_median": 0.009918,
+        "ascendc_median": 0.011302,
+        "speedup_vs_mode0": 1.3419,
+        "speedup_vs_mode4": 0.8775,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.015088,
+            0.01514,
+            0.015204,
+            0.01506,
+            0.015164,
+            0.015428,
+            0.015176,
+            0.015128,
+            0.015168,
+            0.01518
+          ],
+          "triton_mode4": [
+            0.009888,
+            0.009984,
+            0.010156,
+            0.009652,
+            0.010008,
+            0.009844,
+            0.009944,
+            0.010112,
+            0.009652,
+            0.009892
+          ],
+          "ascendc": [
+            0.011624,
+            0.011092,
+            0.011436,
+            0.01156,
+            0.011376,
+            0.011068,
+            0.011228,
+            0.011124,
+            0.011016,
+            0.011464
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.182922,
+        "triton_mode4_median": 0.17749,
+        "ascendc_median": 0.181697,
+        "speedup_vs_mode0": 1.0067,
+        "speedup_vs_mode4": 0.9768,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.164799,
+            0.186852,
+            0.180732,
+            0.187485,
+            0.181031,
+            0.184768,
+            0.180861,
+            0.186189,
+            0.181076,
+            0.186802
+          ],
+          "triton_mode4": [
+            0.173729,
+            0.18025,
+            0.177131,
+            0.177849,
+            0.175956,
+            0.181087,
+            0.176513,
+            0.180434,
+            0.173197,
+            0.181307
+          ],
+          "ascendc": [
+            0.181017,
+            0.181873,
+            0.180676,
+            0.181521,
+            0.182637,
+            0.181911,
+            0.182667,
+            0.179069,
+            0.182279,
+            0.179874
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.002132859,
+          "max_abs": 0.10546875,
+          "mean_abs": 0.0020544689
+        },
+        "triton_mode4": {
+          "rel_rms": 0.002132859,
+          "max_abs": 0.10546875,
+          "mean_abs": 0.002054469
+        },
+        "ascendc": {
+          "rel_rms": 0.0016558608,
+          "max_abs": 0.0625,
+          "mean_abs": 0.0016757742
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 150030,
+          "mine_closer": 145590,
+          "triton_closer": 4,
+          "tie": 4436
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 150030,
+          "mine_closer": 145590,
+          "triton_closer": 4,
+          "tie": 4436
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016538589,
+          "max_abs": 0.0620842,
+          "mean_abs": 0.0016773051
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016538589,
+          "max_abs": 0.0620842,
+          "mean_abs": 0.0016773051
+        },
+        "ascendc": {
+          "rel_rms": 0.0021343534,
+          "max_abs": 0.10228348,
+          "mean_abs": 0.002057937
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 150030,
+          "mine_closer": 0,
+          "triton_closer": 150021,
+          "tie": 9
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 150030,
+          "mine_closer": 0,
+          "triton_closer": 150021,
+          "tie": 9
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 4096,
+      "device_event_ms": {
+        "triton_mode0_median": 0.265938,
+        "triton_mode4_median": 0.23461,
+        "ascendc_median": 0.121602,
+        "speedup_vs_mode0": 2.187,
+        "speedup_vs_mode4": 1.9293,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.265508,
+            0.26566,
+            0.26622,
+            0.265984,
+            0.2666,
+            0.266448,
+            0.266216,
+            0.26574,
+            0.265892,
+            0.265732
+          ],
+          "triton_mode4": [
+            0.120076,
+            0.257088,
+            0.211988,
+            0.257192,
+            0.212136,
+            0.257084,
+            0.21208,
+            0.25744,
+            0.212064,
+            0.257212
+          ],
+          "ascendc": [
+            0.1216,
+            0.121352,
+            0.121368,
+            0.121304,
+            0.121704,
+            0.121668,
+            0.121696,
+            0.121396,
+            0.121652,
+            0.121604
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 0.369857,
+        "triton_mode4_median": 0.313892,
+        "ascendc_median": 0.181535,
+        "speedup_vs_mode0": 2.0374,
+        "speedup_vs_mode4": 1.7291,
+        "per_round_ms": {
+          "triton_mode0": [
+            0.970404,
+            0.371131,
+            0.366249,
+            0.372057,
+            0.362309,
+            0.372127,
+            0.362295,
+            0.368583,
+            0.363139,
+            0.371991
+          ],
+          "triton_mode4": [
+            0.813595,
+            0.312344,
+            0.307818,
+            0.315564,
+            0.308874,
+            0.31544,
+            0.308421,
+            0.317298,
+            0.308922,
+            0.316806
+          ],
+          "ascendc": [
+            0.181175,
+            0.181826,
+            0.270831,
+            0.181245,
+            0.269901,
+            0.180952,
+            0.272275,
+            0.180981,
+            0.272351,
+            0.178976
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021404643,
+          "max_abs": 0.15722656,
+          "mean_abs": 0.0020600813
+        },
+        "triton_mode4": {
+          "rel_rms": 0.002140467,
+          "max_abs": 0.15722656,
+          "mean_abs": 0.0020600829
+        },
+        "ascendc": {
+          "rel_rms": 0.0016586149,
+          "max_abs": 0.10839844,
+          "mean_abs": 0.0016795789
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 4262488,
+          "mine_closer": 4139751,
+          "triton_closer": 107,
+          "tie": 122630
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 4262496,
+          "mine_closer": 4139759,
+          "triton_closer": 107,
+          "tie": 122630
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016575002,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016809936
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016575002,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016809936
+        },
+        "ascendc": {
+          "rel_rms": 0.0021399083,
+          "max_abs": 0.13866615,
+          "mean_abs": 0.0020620606
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 4262488,
+          "mine_closer": 21,
+          "triton_closer": 4262237,
+          "tie": 230
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 4262496,
+          "mine_closer": 28,
+          "triton_closer": 4262234,
+          "tie": 234
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 16431,
+      "device_event_ms": {
+        "triton_mode0_median": 1.120848,
+        "triton_mode4_median": 0.48708,
+        "ascendc_median": 0.47258,
+        "speedup_vs_mode0": 2.3718,
+        "speedup_vs_mode4": 1.0307,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.120976,
+            1.120772,
+            1.121088,
+            1.119876,
+            1.121072,
+            1.119612,
+            1.121004,
+            1.11948,
+            1.120924,
+            1.119456
+          ],
+          "triton_mode4": [
+            0.48564,
+            0.48724,
+            0.48702,
+            0.48714,
+            0.486108,
+            0.487212,
+            0.486368,
+            0.487448,
+            0.486392,
+            0.487636
+          ],
+          "ascendc": [
+            0.473156,
+            0.472604,
+            0.472556,
+            0.4729,
+            0.472484,
+            0.472988,
+            0.472636,
+            0.472036,
+            0.472216,
+            0.472508
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.596276,
+        "triton_mode4_median": 1.044051,
+        "ascendc_median": 0.955117,
+        "speedup_vs_mode0": 1.6713,
+        "speedup_vs_mode4": 1.0931,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.459134,
+            1.593962,
+            1.744119,
+            1.59742,
+            1.743365,
+            1.595132,
+            1.745123,
+            1.5926,
+            1.745349,
+            1.594502
+          ],
+          "triton_mode4": [
+            1.106139,
+            0.981963,
+            1.107045,
+            0.978934,
+            1.108687,
+            0.976161,
+            1.110241,
+            0.975798,
+            1.109431,
+            0.979618
+          ],
+          "ascendc": [
+            0.947596,
+            0.961782,
+            0.94783,
+            0.962481,
+            0.946894,
+            0.962696,
+            0.948452,
+            0.963254,
+            0.947518,
+            0.961838
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021402196,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603144
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021402206,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.002060315
+        },
+        "ascendc": {
+          "rel_rms": 0.0016586334,
+          "max_abs": 0.12011719,
+          "mean_abs": 0.001680099
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17080219,
+          "mine_closer": 16589796,
+          "triton_closer": 364,
+          "tie": 490059
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17080213,
+          "mine_closer": 16589789,
+          "triton_closer": 364,
+          "tie": 490060
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016581721,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815211
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016581721,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815211
+        },
+        "ascendc": {
+          "rel_rms": 0.0021403565,
+          "max_abs": 0.18590546,
+          "mean_abs": 0.0020622446
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17080219,
+          "mine_closer": 93,
+          "triton_closer": 17079295,
+          "tie": 831
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17080213,
+          "mine_closer": 116,
+          "triton_closer": 17079260,
+          "tie": 837
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 16480,
+      "device_event_ms": {
+        "triton_mode0_median": 1.122384,
+        "triton_mode4_median": 0.48837,
+        "ascendc_median": 0.472952,
+        "speedup_vs_mode0": 2.3731,
+        "speedup_vs_mode4": 1.0326,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.123648,
+            1.121336,
+            1.1232,
+            1.12166,
+            1.123516,
+            1.121288,
+            1.123108,
+            1.121356,
+            1.123468,
+            1.120672
+          ],
+          "triton_mode4": [
+            0.48816,
+            0.48862,
+            0.487668,
+            0.488468,
+            0.488216,
+            0.489156,
+            0.488272,
+            0.488476,
+            0.487864,
+            0.488828
+          ],
+          "ascendc": [
+            0.472528,
+            0.4731,
+            0.47334,
+            0.47276,
+            0.472712,
+            0.472804,
+            0.47354,
+            0.47344,
+            0.473564,
+            0.472616
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.596558,
+        "triton_mode4_median": 1.044005,
+        "ascendc_median": 0.955301,
+        "speedup_vs_mode0": 1.6713,
+        "speedup_vs_mode4": 1.0929,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.444781,
+            1.595204,
+            1.746739,
+            1.597388,
+            1.747263,
+            1.595124,
+            1.746361,
+            1.595728,
+            1.746555,
+            1.592982
+          ],
+          "triton_mode4": [
+            1.107181,
+            0.979376,
+            1.108831,
+            0.979822,
+            1.105243,
+            0.97973,
+            1.109357,
+            0.977907,
+            1.108429,
+            0.982768
+          ],
+          "ascendc": [
+            0.947144,
+            0.963166,
+            0.949176,
+            0.961536,
+            0.947032,
+            0.963178,
+            0.94844,
+            0.96263,
+            0.948468,
+            0.961426
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021402712,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603367
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021402723,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603372
+        },
+        "ascendc": {
+          "rel_rms": 0.0016586422,
+          "max_abs": 0.12011719,
+          "mean_abs": 0.0016801116
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17131496,
+          "mine_closer": 16639669,
+          "triton_closer": 364,
+          "tie": 491463
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17131490,
+          "mine_closer": 16639662,
+          "triton_closer": 364,
+          "tie": 491464
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016581868,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815253
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016581868,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815253
+        },
+        "ascendc": {
+          "rel_rms": 0.0021403893,
+          "max_abs": 0.18590546,
+          "mean_abs": 0.002062253
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17131496,
+          "mine_closer": 94,
+          "triton_closer": 17130569,
+          "tie": 833
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17131490,
+          "mine_closer": 117,
+          "triton_closer": 17130534,
+          "tie": 839
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 16512,
+      "device_event_ms": {
+        "triton_mode0_median": 1.125596,
+        "triton_mode4_median": 0.489368,
+        "ascendc_median": 0.474084,
+        "speedup_vs_mode0": 2.3743,
+        "speedup_vs_mode4": 1.0322,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.126652,
+            1.12434,
+            1.12694,
+            1.124048,
+            1.125856,
+            1.12504,
+            1.12606,
+            1.125592,
+            1.1256,
+            1.124296
+          ],
+          "triton_mode4": [
+            0.488784,
+            0.489572,
+            0.489448,
+            0.489752,
+            0.488476,
+            0.489792,
+            0.488088,
+            0.489288,
+            0.488924,
+            0.489672
+          ],
+          "ascendc": [
+            0.4741,
+            0.47388,
+            0.474464,
+            0.474432,
+            0.474056,
+            0.474068,
+            0.474192,
+            0.47452,
+            0.474012,
+            0.474052
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.598769,
+        "triton_mode4_median": 1.042132,
+        "ascendc_median": 0.955714,
+        "speedup_vs_mode0": 1.6729,
+        "speedup_vs_mode4": 1.0904,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.255501,
+            1.597232,
+            1.748031,
+            1.59705,
+            1.746513,
+            1.597518,
+            1.746465,
+            1.60002,
+            1.74405,
+            1.596694
+          ],
+          "triton_mode4": [
+            1.104583,
+            0.979681,
+            1.105535,
+            0.978905,
+            1.107157,
+            0.978827,
+            1.105715,
+            0.978622,
+            1.107617,
+            0.978853
+          ],
+          "ascendc": [
+            0.948024,
+            0.963116,
+            0.947534,
+            0.963316,
+            0.947812,
+            0.964912,
+            0.948904,
+            0.962524,
+            0.948282,
+            0.9634
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.002140247,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.002060338
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021402472,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603382
+        },
+        "ascendc": {
+          "rel_rms": 0.0016586307,
+          "max_abs": 0.12011719,
+          "mean_abs": 0.0016801103
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17164875,
+          "mine_closer": 16672129,
+          "triton_closer": 364,
+          "tie": 492382
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17164868,
+          "mine_closer": 16672121,
+          "triton_closer": 364,
+          "tie": 492383
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016581845,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815256
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016581845,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815256
+        },
+        "ascendc": {
+          "rel_rms": 0.00214037,
+          "max_abs": 0.18590546,
+          "mean_abs": 0.0020622564
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17164875,
+          "mine_closer": 94,
+          "triton_closer": 17163947,
+          "tie": 834
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17164868,
+          "mine_closer": 117,
+          "triton_closer": 17163911,
+          "tie": 840
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 16528,
+      "device_event_ms": {
+        "triton_mode0_median": 1.127058,
+        "triton_mode4_median": 0.490804,
+        "ascendc_median": 0.47522,
+        "speedup_vs_mode0": 2.3717,
+        "speedup_vs_mode4": 1.0328,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.127424,
+            1.126332,
+            1.12726,
+            1.125996,
+            1.128616,
+            1.126856,
+            1.129008,
+            1.126696,
+            1.127952,
+            1.1266
+          ],
+          "triton_mode4": [
+            0.490152,
+            0.4916,
+            0.48962,
+            0.490864,
+            0.49024,
+            0.491704,
+            0.490868,
+            0.490768,
+            0.489932,
+            0.49084
+          ],
+          "ascendc": [
+            0.475088,
+            0.475164,
+            0.475276,
+            0.475424,
+            0.47482,
+            0.475456,
+            0.474764,
+            0.475068,
+            0.475632,
+            0.47568
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.671949,
+        "triton_mode4_median": 1.042448,
+        "ascendc_median": 0.955474,
+        "speedup_vs_mode0": 1.7499,
+        "speedup_vs_mode4": 1.091,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.844647,
+            1.599024,
+            1.744875,
+            1.598342,
+            1.747257,
+            1.59777,
+            1.746921,
+            1.59872,
+            1.745093,
+            1.598268
+          ],
+          "triton_mode4": [
+            1.104843,
+            0.979732,
+            1.106343,
+            0.979267,
+            1.105987,
+            0.979974,
+            1.106037,
+            0.980053,
+            1.106347,
+            0.979379
+          ],
+          "ascendc": [
+            0.947286,
+            0.963002,
+            0.947829,
+            0.963745,
+            0.946546,
+            0.964519,
+            0.94539,
+            0.964356,
+            0.947946,
+            0.963572
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.002140242,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603358
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021402422,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.002060336
+        },
+        "ascendc": {
+          "rel_rms": 0.001658643,
+          "max_abs": 0.12011719,
+          "mean_abs": 0.0016801114
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17181474,
+          "mine_closer": 16688271,
+          "triton_closer": 364,
+          "tie": 492839
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17181467,
+          "mine_closer": 16688263,
+          "triton_closer": 364,
+          "tie": 492840
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.001658165,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815172
+        },
+        "triton_mode4": {
+          "rel_rms": 0.001658165,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815172
+        },
+        "ascendc": {
+          "rel_rms": 0.0021403758,
+          "max_abs": 0.18590546,
+          "mean_abs": 0.0020622478
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17181474,
+          "mine_closer": 95,
+          "triton_closer": 17180545,
+          "tie": 834
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17181467,
+          "mine_closer": 118,
+          "triton_closer": 17180509,
+          "tie": 840
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 16544,
+      "device_event_ms": {
+        "triton_mode0_median": 1.128924,
+        "triton_mode4_median": 0.49037,
+        "ascendc_median": 0.475928,
+        "speedup_vs_mode0": 2.372,
+        "speedup_vs_mode4": 1.0303,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.128696,
+            1.129176,
+            1.129792,
+            1.12712,
+            1.129628,
+            1.127104,
+            1.13134,
+            1.126872,
+            1.129152,
+            1.127316
+          ],
+          "triton_mode4": [
+            0.48986,
+            0.49064,
+            0.489612,
+            0.491132,
+            0.48954,
+            0.491724,
+            0.489756,
+            0.491264,
+            0.4901,
+            0.491588
+          ],
+          "ascendc": [
+            0.476036,
+            0.475552,
+            0.475676,
+            0.475704,
+            0.475924,
+            0.475872,
+            0.476004,
+            0.476328,
+            0.475932,
+            0.476228
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.630222,
+        "triton_mode4_median": 1.04202,
+        "ascendc_median": 0.956122,
+        "speedup_vs_mode0": 1.705,
+        "speedup_vs_mode4": 1.0898,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.659625,
+            1.60082,
+            1.744678,
+            1.598448,
+            1.747373,
+            1.599421,
+            1.748397,
+            1.598316,
+            1.747337,
+            1.59886
+          ],
+          "triton_mode4": [
+            1.103733,
+            0.978644,
+            1.104021,
+            0.979445,
+            1.104745,
+            0.980306,
+            1.104635,
+            0.978357,
+            1.105445,
+            0.977897
+          ],
+          "ascendc": [
+            0.946638,
+            0.961852,
+            0.948984,
+            0.96339,
+            0.949581,
+            0.960961,
+            0.953932,
+            0.958312,
+            0.94697,
+            0.96174
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021402459,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603411
+        },
+        "triton_mode4": {
+          "rel_rms": 0.002140246,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603413
+        },
+        "ascendc": {
+          "rel_rms": 0.0016586213,
+          "max_abs": 0.12011719,
+          "mean_abs": 0.0016801091
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17198302,
+          "mine_closer": 16704607,
+          "triton_closer": 364,
+          "tie": 493331
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17198295,
+          "mine_closer": 16704599,
+          "triton_closer": 364,
+          "tie": 493332
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016581703,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815217
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016581703,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.0016815217
+        },
+        "ascendc": {
+          "rel_rms": 0.0021403686,
+          "max_abs": 0.18590546,
+          "mean_abs": 0.0020622523
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17198302,
+          "mine_closer": 95,
+          "triton_closer": 17197372,
+          "tie": 835
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17198295,
+          "mine_closer": 118,
+          "triton_closer": 17197336,
+          "tie": 841
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 16576,
+      "device_event_ms": {
+        "triton_mode0_median": 1.130434,
+        "triton_mode4_median": 0.49211,
+        "ascendc_median": 0.476646,
+        "speedup_vs_mode0": 2.3716,
+        "speedup_vs_mode4": 1.0324,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.13118,
+            1.129184,
+            1.13158,
+            1.129708,
+            1.13116,
+            1.12866,
+            1.132276,
+            1.128064,
+            1.132272,
+            1.129036
+          ],
+          "triton_mode4": [
+            0.491724,
+            0.492512,
+            0.49112,
+            0.493148,
+            0.49206,
+            0.49274,
+            0.49108,
+            0.49216,
+            0.491508,
+            0.49256
+          ],
+          "ascendc": [
+            0.47674,
+            0.476804,
+            0.47672,
+            0.476452,
+            0.476588,
+            0.476704,
+            0.47626,
+            0.476492,
+            0.476708,
+            0.476576
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.624385,
+        "triton_mode4_median": 1.042123,
+        "ascendc_median": 0.955873,
+        "speedup_vs_mode0": 1.6994,
+        "speedup_vs_mode4": 1.0902,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.645997,
+            1.600466,
+            1.747045,
+            1.599912,
+            1.746931,
+            1.602774,
+            1.748835,
+            1.599552,
+            1.749223,
+            1.601106
+          ],
+          "triton_mode4": [
+            1.103027,
+            0.979608,
+            1.103993,
+            0.981219,
+            1.105397,
+            0.979723,
+            1.103957,
+            0.979907,
+            1.104651,
+            0.980241
+          ],
+          "ascendc": [
+            0.947752,
+            0.963456,
+            0.948314,
+            0.962942,
+            0.94835,
+            0.963257,
+            0.948804,
+            0.964424,
+            0.947728,
+            0.963628
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021402765,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603481
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021402767,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603484
+        },
+        "ascendc": {
+          "rel_rms": 0.0016586323,
+          "max_abs": 0.12011719,
+          "mean_abs": 0.0016801111
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17231434,
+          "mine_closer": 16736872,
+          "triton_closer": 365,
+          "tie": 494197
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17231428,
+          "mine_closer": 16736865,
+          "triton_closer": 365,
+          "tie": 494198
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.0016581785,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.001681529
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0016581785,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.001681529
+        },
+        "ascendc": {
+          "rel_rms": 0.0021403953,
+          "max_abs": 0.18590546,
+          "mean_abs": 0.0020622564
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17231434,
+          "mine_closer": 95,
+          "triton_closer": 17230501,
+          "tie": 838
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17231428,
+          "mine_closer": 119,
+          "triton_closer": 17230465,
+          "tie": 844
+        }
+      }
+    },
+    {
+      "seed": 11391,
+      "T": 16640,
+      "device_event_ms": {
+        "triton_mode0_median": 1.134068,
+        "triton_mode4_median": 0.4928,
+        "ascendc_median": 0.478242,
+        "speedup_vs_mode0": 2.3713,
+        "speedup_vs_mode4": 1.0304,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.134972,
+            1.13286,
+            1.135404,
+            1.132872,
+            1.136056,
+            1.133412,
+            1.134724,
+            1.133108,
+            1.135656,
+            1.133216
+          ],
+          "triton_mode4": [
+            0.49214,
+            0.493608,
+            0.492656,
+            0.493208,
+            0.49224,
+            0.493932,
+            0.492612,
+            0.492768,
+            0.493172,
+            0.492832
+          ],
+          "ascendc": [
+            0.478408,
+            0.478604,
+            0.478104,
+            0.477976,
+            0.478112,
+            0.478372,
+            0.478396,
+            0.478004,
+            0.477732,
+            0.478852
+          ]
+        }
+      },
+      "host_wall_ms": {
+        "triton_mode0_median": 1.622764,
+        "triton_mode4_median": 1.036946,
+        "ascendc_median": 0.954862,
+        "speedup_vs_mode0": 1.6995,
+        "speedup_vs_mode4": 1.086,
+        "per_round_ms": {
+          "triton_mode0": [
+            1.637819,
+            1.60265,
+            1.747207,
+            1.602282,
+            1.747229,
+            1.603093,
+            1.751715,
+            1.60335,
+            1.747165,
+            1.607708
+          ],
+          "triton_mode4": [
+            1.098564,
+            0.977678,
+            1.101186,
+            0.978096,
+            1.101027,
+            0.978069,
+            1.094996,
+            0.978895,
+            1.101363,
+            0.9774
+          ],
+          "ascendc": [
+            0.948018,
+            0.963124,
+            0.949484,
+            0.963612,
+            0.949216,
+            0.96345,
+            0.949376,
+            0.960239,
+            0.947016,
+            0.96434
+          ]
+        }
+      },
+      "accuracy_vs_fp64_spec": {
+        "triton_mode0": {
+          "rel_rms": 0.0021402595,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603372
+        },
+        "triton_mode4": {
+          "rel_rms": 0.0021402597,
+          "max_abs": 0.18652344,
+          "mean_abs": 0.0020603374
+        },
+        "ascendc": {
+          "rel_rms": 0.0016586372,
+          "max_abs": 0.12011719,
+          "mean_abs": 0.0016801111
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17297787,
+          "mine_closer": 16801344,
+          "triton_closer": 367,
+          "tie": 496076
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17297782,
+          "mine_closer": 16801338,
+          "triton_closer": 367,
+          "tie": 496077
+        }
+      },
+      "accuracy_vs_fp64_continuous": {
+        "triton_mode0": {
+          "rel_rms": 0.001658197,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.001681531
+        },
+        "triton_mode4": {
+          "rel_rms": 0.001658197,
+          "max_abs": 0.11675262,
+          "mean_abs": 0.001681531
+        },
+        "ascendc": {
+          "rel_rms": 0.0021404107,
+          "max_abs": 0.18590546,
+          "mean_abs": 0.002062252
+        },
+        "ascendc_vs_triton_mode0": {
+          "differing": 17297787,
+          "mine_closer": 95,
+          "triton_closer": 17296852,
+          "tie": 840
+        },
+        "ascendc_vs_triton_mode4": {
+          "differing": 17297782,
+          "mine_closer": 119,
+          "triton_closer": 17296816,
+          "tie": 847
+        }
+      }
+    }
+  ]
+}

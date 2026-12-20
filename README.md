@@ -11,7 +11,8 @@
 | **官方平台有效成绩（N5）** | 官方容器基线 | **49.644 分**，15 张并发 5 耗时 **302.13 s**（20.14 s/张），CLIPScore **0.3918** | 赛方 A3 官方评测（唯一有效提交） |
 | **开发机双 Die 端到端（N8–N11）** | 20.14 s/张 | 单张 **18.40 s**（B=1）/ **18.21 s/图**（B=3），峰值显存 **49.00 GiB/Die** | 双 Die `Ascend910_9362` 真权重端到端实测 |
 | **N14 overlay 热跑（含 AdaLN offload）** | 20.14 s/张 | 单张热跑 **16.3–16.7 s**，省 **12.14 GiB/Die** 显存 | CANNLab A3 实测；**已知问题**：并发 5 下 request-batch forward 存在返回单个 `DiffusionOutput` 的 HTTP 500 bug，尚未用于平台提交 |
-| **自研 Ascend C 调制核（`h3_mod.cpp`）** | Triton 默认 `1.1368 ms` | **`0.4774 ms`（2.38× 加速）**，对 FP64 相对 RMS `0.002135 → 0.001657`（达 BF16 舍入下限） | 单 Die `Ascend910_9362` 微基准（`T=16528, H=5376, M=3`），覆盖 `T=1/41/16431/16528` |
+| **自研 Ascend C 调制核（`h3_mod.cpp`）** | Triton MODE=0 `1.127 ms` / MODE=4 `0.491 ms` | **`0.475 ms`（2.37× vs MODE=0，1.03× vs MODE=4；`T=4096` 上 2.02× vs MODE=4）**，`msprof op` 实测 `Task Duration=469.1 µs`，`aiv_vec_ratio=92.1%`，规范 FP64 误差 `0.001659` | 单 Die `Ascend910_9362` CANN 9.2.1 10 轮 AB/BA 双种子 × 11 形状 + `msprof op` 实测（[evidence/p0_1_ascend910_9362/](evidence/p0_1_ascend910_9362/)） |
+| **同提示词 4K 端到端对比 & 15 图回归（纯 BF16，Laser OFF）** | Baseline `25.93 / 26.33 s`（含 PIL PNG `6.2–6.8 s`） | Optimized **`18.82 / 18.76 s`（1.38–1.40×）**；15 题总耗时 **`285.41 s`**（均值 `18.90 s`，P95 `18.95 s`，**0 错误**，15/15 逐像素一致），ChineseCLIP **`0.4736 / 0.4477`**（远高于 0.375），峰值显存 **`46.87 GiB/Die`** | 双 Die `Ascend910_9362` `torchrun` 直调真权重实测（[evidence/p0_2_p1_ascend910_9362/](evidence/p0_2_p1_ascend910_9362/)） |
 | **4K Image VAE 解码** | `590.0 ms`（batch=32） | **`356.4 ms`（1.65× 加速）**，224-tile 单遍全解 + 异步锁页 D2H | 双 Die 910C 真权重实测（`max_diff=0.00358`） |
 | **硬件 Roofline 与存储上限** | 估算 270–390 TFLOPS | 实测单 Die BF16 GEMM 峰值 **232–248 TFLOPS**（H3 4×GEMM 已跑 **236.7 TFLOPS**）；sfsturbo NFS 读盘封顶 **600 MB/s**（1/6/8 线程持平） | Model Agent / CANNLab `Ascend910_9362` 真机实测 |
 

@@ -1,0 +1,103 @@
+{
+  "timestamp_utc": "2026-12-20T11:30:23.342356+00:00",
+  "device_name": "Ascend910_9362",
+  "device_count": 2,
+  "model_load_s": 278.28,
+  "baseline_peak_hbm_gib": {
+    "die_0": 46.752,
+    "die_1": 46.752
+  },
+  "optimized_peak_hbm_gib": {
+    "die_0": 46.874,
+    "die_1": 46.865
+  },
+  "clip_evaluation": {
+    "model": "OFA-Sys/chinese-clip-vit-base-patch16",
+    "scores": {
+      "zh4k-001": {
+        "baseline": 0.485625,
+        "optimized": 0.473573,
+        "delta": -0.012052
+      },
+      "zh4k-002": {
+        "baseline": 0.452459,
+        "optimized": 0.447738,
+        "delta": -0.004721
+      }
+    }
+  },
+  "samples": {
+    "zh4k-001": {
+      "baseline": {
+        "tag": "baseline",
+        "session_id": "zh4k-001",
+        "seed": 20269031,
+        "infer_s": 19.6906,
+        "png_encode_s": 6.2388,
+        "total_s": 25.9295,
+        "png_bytes": 28534837,
+        "png_sha256": "bbc60cbca0aae9e1ae6e57499ce4e320cfa93a8d46aa04a56b1161d4eaa295a6",
+        "rgb_sha256": "20962ea733a097939f79c99af869c863c67aa6e7fda3d341d68133268258a29c",
+        "path": "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_2_p1/zh4k-001_baseline.png"
+      },
+      "optimized": {
+        "tag": "optimized",
+        "session_id": "zh4k-001",
+        "seed": 20269031,
+        "infer_s": 18.7382,
+        "png_encode_s": 0.0836,
+        "total_s": 18.8218,
+        "png_bytes": 50339760,
+        "png_sha256": "d29179000f0feb8c626a0d9b9b65baefd129d664899162153fb8a0a94f92f124",
+        "rgb_sha256": "521dfccf9355d8c1bab4afb412344575cdaa4a5ad0152163fea05a7cba5b8fc7",
+        "path": "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_2_p1/zh4k-001_optimized.png"
+      },
+      "infer_speedup": 1.0508,
+      "total_speedup": 1.3776,
+      "png_byte_identical": false,
+      "psnr_db": 20.0787,
+      "ssim_luma": 0.800614,
+      "struct_corr256": 0.967556,
+      "mean_abs_px_diff": 12.7178,
+      "max_abs_px_diff": 255.0,
+      "compare_sheet": "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_2_p1/zh4k-001_compare.jpg",
+      "compare_sheet_bytes": 395621
+    },
+    "zh4k-002": {
+      "baseline": {
+        "tag": "baseline",
+        "session_id": "zh4k-002",
+        "seed": 20276950,
+        "infer_s": 19.4794,
+        "png_encode_s": 6.8462,
+        "total_s": 26.3256,
+        "png_bytes": 25861328,
+        "png_sha256": "6e7f56c712fcc57770dcdfd4dfe4c883fc4a2f91de36268de43f6fe175d5d1f5",
+        "rgb_sha256": "004a675cd8f0aff2b974ce8294fa41cc6923d1531eda9afcd53968d51d9d68eb",
+        "path": "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_2_p1/zh4k-002_baseline.png"
+      },
+      "optimized": {
+        "tag": "optimized",
+        "session_id": "zh4k-002",
+        "seed": 20276950,
+        "infer_s": 18.6795,
+        "png_encode_s": 0.0816,
+        "total_s": 18.7611,
+        "png_bytes": 50339760,
+        "png_sha256": "c4aecc6879320c408eda91c644a1a6e06af5bb23388b712d7cad1351071c48d7",
+        "rgb_sha256": "14cc46fab0499b5b3d5afda243117d604df28e1ecd1bfe78029a1ec3a8de30ec",
+        "path": "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_2_p1/zh4k-002_optimized.png"
+      },
+      "infer_speedup": 1.0428,
+      "total_speedup": 1.4032,
+      "png_byte_identical": false,
+      "psnr_db": 25.0755,
+      "ssim_luma": 0.925521,
+      "struct_corr256": 0.980595,
+      "mean_abs_px_diff": 6.424,
+      "max_abs_px_diff": 255.0,
+      "compare_sheet": "/opt/atomgit/minimax-h3-ascend-a3/evidence_out/p0_2_p1/zh4k-002_compare.jpg",
+      "compare_sheet_bytes": 443790
+    }
+  }
+}
