@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# P0-1 one-shot runner on Ascend A3:
+#   1) Compile ascendc/src/h3_mod.cpp with default -DH3_SCALAR_MEAN
+#   2) Record build command + nm -D exported symbols
+#   3) Run strict AB/BA 10-round benchmark across 2 seeds x 11 T shapes -> h3_mod_abba_results.json
+#   4) Run msprof op (or msprof fallback) on T=16528 -> raw CSV/log
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+OUT_DIR="${OUT_DIR:-$REPO_ROOT/evidence_out/p0_1}"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+VLLM_OMNI_PATH="${VLLM_OMNI_PATH:-}"
+
+mkdir -p "$OUT_DIR"
+
+LIB_OUT="$OUT_DIR/libh3mod.so"
+BUILD_LOG="$OUT_DIR/build_and_nm.log"
+
+echo "=== [1/3] Compiling ascendc/src/h3_mod.cpp (-DH3_SCALAR_MEAN) ==="
+export H3_DEFS="-DH3_SCALAR_MEAN"
+export H3_BUILD_CMD="bash $REPO_ROOT/ascendc/src/build.sh $REPO_ROOT/ascendc/src/h3_mod.cpp $LIB_OUT"
+{
+  echo "CMD: $H3_BUILD_CMD"
+  bash "$REPO_ROOT/ascendc/src/build.sh" "$REPO_ROOT/ascendc/src/h3_mod.cpp" "$LIB_OUT"
+  echo "--- nm -D $LIB_OUT ---"
+  nm -D "$LIB_OUT"
+} | tee "$BUILD_LOG"
+
+echo "=== [2/3] Running P0-1 AB/BA 10 rounds x 2 seeds x 11 shapes ==="
+EXTRA_ARGS=()
+if [[ -n "$VLLM_OMNI_PATH" ]]; then
+  EXTRA_ARGS+=(--vllm-omni-path "$VLLM_OMNI_PATH")
+fi
+"$PYTHON_BIN" "$SCRIPT_DIR/p0_1_h3_mod_abba.py" \
+  --lib "$LIB_OUT" \
+  --out "$OUT_DIR/h3_mod_abba_results.json" \
+  "${EXTRA_ARGS[@]}"
+
+echo "=== [3/3] Profiling T=16528 with msprof op / msprof ==="
+MSPROF_DIR="$OUT_DIR/msprof_T16528"
+mkdir -p "$MSPROF_DIR"
+TARGET_CMD="$PYTHON_BIN $SCRIPT_DIR/p0_1_h3_mod_abba.py --lib $LIB_OUT --msprof-target --msprof-rows 16528 --msprof-iters 5"
+
+if command -v msprof >/dev/null 2>&1; then
+  if msprof op --help >/dev/null 2>&1; then
+    msprof op --output="$MSPROF_DIR" --application="$TARGET_CMD" 2>&1 | tee "$OUT_DIR/msprof_op.log" || true
+  fi
+  msprof \
+    --output="$MSPROF_DIR/app_prof" \
+    --application="$TARGET_CMD" \
+    --aic-metrics=MemoryUB \
+    --task-time=on \
+    2>&1 | tee "$OUT_DIR/msprof_app.log" || true
+else
+  echo "WARN: msprof not found in PATH" | tee "$OUT_DIR/msprof_op.log"
+fi
+
+echo "=== P0-1 COMPLETE: $OUT_DIR ==="
+ls -la "$OUT_DIR"
